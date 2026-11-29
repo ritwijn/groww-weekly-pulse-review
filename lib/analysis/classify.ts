@@ -23,10 +23,10 @@ export async function classifyBatch(
   const now = ctx.now ?? (() => new Date());
   const themeList = themes.map((t) => `${t.id}: ${t.label}. Include if: ${t.inclusion_rule}`).join("\n");
   const prompt = `Themes:\n${themeList}\n${OTHER_THEME}: Other (fits none)\n\nReviews:\n${batch
-    .map((r) => `<review id="${r.handle}">${r.text.slice(0, 500)}</review>`)
+    .map((r) => `<review id="${r.handle}">${r.text.slice(0, 300)}</review>`)
     .join("\n")}`;
 
-  const wait = waitMsFor(await ctx.rateStore.get(key), estimateTokens(SYSTEM + prompt) + batch.length * 12, now());
+  const wait = waitMsFor(await ctx.rateStore.get(key), estimateTokens(SYSTEM + prompt) + ctx.settings.maxOutputTokens, now());
   if (wait > (ctx.maxInlineWaitMs ?? 20_000)) throw new ResumeLaterError(wait, key);
   if (wait > 0) await (ctx.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))))(wait);
 
@@ -38,6 +38,7 @@ export async function classifyBatch(
       prompt,
       output: Output.object({ schema: ClassificationSchema }),
       providerOptions: providerOptionsFor(ctx.settings),
+      maxOutputTokens: ctx.settings.maxOutputTokens,
       maxRetries: 2,
       timeout: { totalMs: 90_000 },
     });

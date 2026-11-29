@@ -43,7 +43,9 @@ export function providerOptionsFor(
     case "groq":
       return {
         groq: {
-          reasoningEffort: settings.effort,
+          // Qwen on Groq only accepts "default"/"none"; gpt-oss takes low/medium/high.
+          reasoningEffort: settings.model.startsWith("qwen/") ? "default" : settings.effort,
+          ...(settings.model.startsWith("qwen/") ? { reasoningFormat: "parsed" } : {}),
           // gpt-oss on Groq doesn't support parallel tool calls; keep calls sequential everywhere.
           parallelToolCalls: opts.parallelToolCalls ?? false,
         },

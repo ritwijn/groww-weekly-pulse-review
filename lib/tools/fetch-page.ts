@@ -3,7 +3,7 @@ import { hostAllowed } from "@/lib/validate/checks";
 const TIMEOUT_MS = 15_000;
 const MAX_REDIRECTS = 3;
 const MAX_BYTES = 2_000_000;
-const MAX_TEXT_CHARS = 6_000;
+const MAX_TEXT_CHARS = 5_000;
 
 export interface FetchedPage {
   url: string;

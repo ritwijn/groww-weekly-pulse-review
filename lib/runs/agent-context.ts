@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { appConfig, type AgentId, type ModelSettings } from "@/config/app";
-import type { AgentContext, TokenBudget } from "@/lib/agents/types";
+import type { AgentCheckpoint, AgentContext, CheckpointStore, TokenBudget } from "@/lib/agents/types";
+import { loadArtifact, saveArtifact } from "@/lib/analysis/run-data";
 import type { Db } from "@/lib/db/client";
 import { llmUsage, runs } from "@/lib/db/schema";
 import { dbEmitter, type EmitFn } from "@/lib/events";
@@ -34,6 +35,22 @@ export interface RunServices {
   keys: ProviderKeys;
   emit: EmitFn;
   budget: TokenBudget;
+  /** Epoch ms by which the current invocation must hand back control (workflow steps only). */
+  deadline?: number;
+}
+
+/** Checkpoints live as artifacts ("checkpoint:<agent>"); clearing saves null. */
+export function dbCheckpointStore(db: Db, runId: string, agentId: string): CheckpointStore {
+  const kind = `checkpoint:${agentId}`;
+  return {
+    load: () => loadArtifact<AgentCheckpoint | null>(db, runId, kind),
+    save: async (c) => {
+      await saveArtifact(db, runId, kind, c);
+    },
+    clear: async () => {
+      if (await loadArtifact(db, runId, kind)) await saveArtifact(db, runId, kind, null);
+    },
+  };
 }
 
 export function runServices(db: Db, runId: string, keys: ProviderKeys, budgetUsed = 0): RunServices {
@@ -49,7 +66,7 @@ export function runServices(db: Db, runId: string, keys: ProviderKeys, budgetUse
 /** Builds the production context for one agent from config/app.ts. */
 export function agentContext(services: RunServices, agentId: AgentId): AgentContext {
   const settings = appConfig.agents[agentId];
-  return contextFor(services, settings);
+  return { ...contextFor(services, settings), checkpoint: dbCheckpointStore(services.db, services.runId, agentId) };
 }
 
 export function contextFor(services: RunServices, settings: ModelSettings & { maxIterations?: number }): AgentContext {
@@ -61,5 +78,6 @@ export function contextFor(services: RunServices, settings: ModelSettings & { ma
     recordUsage: dbUsageRecorder(services.db, services.runId),
     rateStore: dbRateStore(services.db),
     budget: services.budget,
+    deadline: services.deadline,
   };
 }

@@ -8,6 +8,7 @@ import { agentEvents } from "@/lib/db/schema";
 export const EVENT_TYPES = [
   "run.state",
   "agent.started",
+  "agent.resumed",
   "agent.thinking",
   "tool.called",
   "tool.result",

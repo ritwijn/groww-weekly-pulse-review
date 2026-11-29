@@ -21,6 +21,8 @@ export interface ModelSettings {
   provider: LlmProvider;
   model: string;
   effort: Effort;
+  /** Output cap per call. Groq counts it against tokens-per-minute, so keep request + cap under the limit. */
+  maxOutputTokens: number;
 }
 
 export interface AgentSettings extends ModelSettings {
@@ -28,15 +30,24 @@ export interface AgentSettings extends ModelSettings {
 }
 
 /**
- * Groq free tier by default. To move one agent to Claude once ANTHROPIC_API_KEY
- * is set, change its entry below, e.g. `{ ...claude, effort: "high", maxIterations: 15 }`.
+ * Groq free tier by default. Every Groq model has its own 8,000 tokens-per-minute allowance
+ * (checked 2026-11-30), so agents that run at the same time sit on different models:
+ * Theme Analyst ∥ Fee Investigator and Pulse Writer ∥ Explainer Writer.
+ * To move one agent to Claude once ANTHROPIC_API_KEY is set, change its entry below,
+ * e.g. `{ ...claude, effort: "high", maxOutputTokens: 8000, maxIterations: 15 }`.
  */
-const groqAgent: AgentSettings = {
+const gptOss120: AgentSettings = {
   provider: "groq",
   model: "openai/gpt-oss-120b",
-  effort: "high",
-  maxIterations: 15,
+  effort: "medium",
+  maxOutputTokens: 2500,
+  maxIterations: 12,
 };
+const qwen: AgentSettings = { ...gptOss120, model: "qwen/qwen3.8-27b" };
+const gptOss20: AgentSettings = { ...gptOss120, model: "openai/gpt-oss-20b" };
+
+/** Groq's tokens-per-minute limit per model; requests are sized to stay under it. */
+export const GROQ_TPM_LIMIT = 8000;
 
 /** Optional per-agent override; requires ANTHROPIC_API_KEY. */
 export const claude = { provider: "anthropic", model: "claude-opus-5-5" } as const satisfies Pick<
@@ -68,14 +79,14 @@ export const appConfig = {
     maxQuoteWords: 40,
     minFeeMentions: 5,
     /** Small batches keep each classification request well under free-tier tokens-per-minute limits. */
-    classifyBatchSize: 40,
+    classifyBatchSize: 30,
     /** Free-tier budget: classify at most this many reviews per run (stratified sample beyond it). */
     maxReviewsToClassify: 1500,
     otherBucketMaxShare: 0.15,
     /** Review text is shortened to this many characters in agent tool results (full text is kept for quotes). */
-    snippetChars: 220,
+    snippetChars: 160,
     /** Agents keep only the most recent tool results in context; older ones are trimmed. */
-    keepRecentToolResults: 4,
+    keepRecentToolResults: 2,
   },
 
   outputs: {
@@ -118,17 +129,17 @@ export const appConfig = {
   ],
 
   agents: {
-    "theme-analyst": groqAgent,
-    "fee-investigator": groqAgent,
-    "quote-curator": { ...groqAgent, effort: "medium" },
-    "pulse-writer": groqAgent,
-    "explainer-writer": groqAgent,
-    "qa-critic": groqAgent,
-    publisher: { ...groqAgent, effort: "medium" },
+    "theme-analyst": gptOss120,
+    "fee-investigator": qwen,
+    "quote-curator": qwen,
+    "pulse-writer": gptOss120,
+    "explainer-writer": qwen,
+    "qa-critic": gptOss120,
+    publisher: { ...gptOss20, effort: "low" },
   } satisfies Record<AgentId, AgentSettings>,
 
   /** Separate Groq model = separate rate-limit bucket from the agents. */
-  classification: { provider: "groq", model: "openai/gpt-oss-20b", effort: "low" } satisfies ModelSettings,
+  classification: { provider: "groq", model: "openai/gpt-oss-20b", effort: "low", maxOutputTokens: 1500 } satisfies ModelSettings,
 
   limits: {
     runTokenBudget: 1_500_000,

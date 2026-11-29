@@ -75,7 +75,7 @@ export function sampleReviewsTool({ db, runId }: ToolEnv) {
     kind: "read",
     description: "A random-looking but repeatable sample of reviews from the classified sample. Optionally filter by star rating.",
     input: z.object({
-      n: z.number().int().min(1).max(40),
+      n: z.number().int().min(1).max(25),
       rating: z.number().int().min(1).max(5).optional(),
       max_rating: z.number().int().min(1).max(5).optional(),
       offset_seed: z.string().max(20).optional().describe("Change this to get a different sample"),
@@ -102,7 +102,7 @@ export function searchReviewsTool({ db, runId }: ToolEnv) {
     input: z.object({
       phrases: z.array(z.string().min(2).max(40)).min(1).max(6),
       max_rating: z.number().int().min(1).max(5).optional(),
-      limit: z.number().int().min(1).max(25).default(15),
+      limit: z.number().int().min(1).max(15).default(10),
     }),
     execute: async ({ phrases, max_rating, limit }) => {
       const { rows, total } = await queryRunReviews(db, runId, { pattern: phrasesPattern(phrases), maxRating: max_rating, limit });
@@ -116,10 +116,10 @@ export function getReviewsTool({ db, runId }: ToolEnv) {
     name: "get_reviews",
     kind: "read",
     description: "Full text of specific reviews by id (e.g. R12).",
-    input: z.object({ ids: z.array(ReviewHandle).min(1).max(8) }),
+    input: z.object({ ids: z.array(ReviewHandle).min(1).max(5) }),
     execute: async ({ ids }) => {
       const rows = await getRunReviews(db, runId, ids);
-      return rows.map((r) => ({ ...brief(r), text: `<review id="${r.handle}">${snippet(r.text, 1200)}</review>`, theme: r.themeId }));
+      return rows.map((r) => ({ ...brief(r), text: `<review id="${r.handle}">${snippet(r.text, 700)}</review>`, theme: r.themeId }));
     },
   });
 }
@@ -132,7 +132,7 @@ export function keywordScanTool({ db, runId }: ToolEnv) {
       "Counts reviews mentioning each fee/charge keyword family across the whole window, with example reviews. Counts come from code and are exact.",
     input: z.object({
       families: z.array(z.string()).optional().describe("Family names to scan; omit to scan all"),
-      examples: z.number().int().min(0).max(6).default(4),
+      examples: z.number().int().min(0).max(4).default(2),
     }),
     execute: async ({ families, examples }) => {
       const names = (families?.length ? families : Object.keys(appConfig.feeKeywordFamilies)).filter(
@@ -180,12 +180,12 @@ export function reviewsByThemeTool({ db, runId }: ToolEnv) {
     description: "Classified reviews in one theme (use T0 for Other), lowest ratings first when max_rating is set.",
     input: z.object({
       theme_id: z.string().regex(/^T[0-5]$/),
-      limit: z.number().int().min(1).max(15).default(10),
+      limit: z.number().int().min(1).max(10).default(6),
       max_rating: z.number().int().min(1).max(5).optional(),
     }),
     execute: async ({ theme_id, limit, max_rating }) => {
       const { rows, total } = await queryRunReviews(db, runId, { themeId: theme_id, maxRating: max_rating, limit, order: "shuffled" });
-      return { matching: total, reviews: rows.map((r) => ({ ...brief(r), text: `<review id="${r.handle}">${snippet(r.text, 600)}</review>` })) };
+      return { matching: total, reviews: rows.map((r) => ({ ...brief(r), text: `<review id="${r.handle}">${snippet(r.text, 400)}</review>` })) };
     },
   });
 }

@@ -24,7 +24,8 @@ async function services(runId: string) {
     .select({ n: sql<number>`coalesce(sum(${llmUsage.inputTokens} + ${llmUsage.outputTokens}), 0)::int` })
     .from(llmUsage)
     .where(eq(llmUsage.runId, runId));
-  return runServices(db, runId, providerKeys(), used?.n ?? 0);
+  // Hand control back well before the Hobby 300 s function limit; agents checkpoint and resume.
+  return { ...runServices(db, runId, providerKeys(), used?.n ?? 0), deadline: Date.now() + 200_000 };
 }
 
 /** Maps pipeline errors to workflow semantics. */

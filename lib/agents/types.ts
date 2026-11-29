@@ -1,4 +1,4 @@
-import type { LanguageModel } from "ai";
+import type { LanguageModel, ModelMessage } from "ai";
 import type { z } from "zod";
 import type { AgentId, ModelSettings } from "@/config/app";
 import type { EmitFn } from "@/lib/events";
@@ -31,6 +31,21 @@ export interface TokenBudget {
   used: number;
 }
 
+/** Saved progress of an agent that had to pause for a rate-limit wait. */
+export interface AgentCheckpoint {
+  messages: ModelMessage[];
+  steps: number;
+  submitErrors: number;
+  nudges: number;
+  totals: { inputTokens: number; outputTokens: number };
+}
+
+export interface CheckpointStore {
+  load(): Promise<AgentCheckpoint | null>;
+  save(checkpoint: AgentCheckpoint): Promise<void>;
+  clear(): Promise<void>;
+}
+
 /** Everything an agent run needs from its surroundings; DB-backed in production, in-memory in tests. */
 export interface AgentContext {
   runId: string;
@@ -44,6 +59,10 @@ export interface AgentContext {
   maxInlineWaitMs?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => Date;
+  /** Lets a paused agent continue where it left off instead of starting over. */
+  checkpoint?: CheckpointStore;
+  /** Epoch ms by which this invocation must hand back control (serverless step budget). */
+  deadline?: number;
 }
 
 export interface AgentResult<T> {

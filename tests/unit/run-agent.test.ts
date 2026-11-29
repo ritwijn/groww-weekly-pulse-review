@@ -39,7 +39,7 @@ function setup(turns: Turn[], overrides: Partial<AgentContext> = {}) {
   const sleeps: number[] = [];
   const ctx: AgentContext = {
     runId: "run-1",
-    settings: { provider: "groq", model: "openai/gpt-oss-120b", effort: "high", maxIterations: 6 },
+    settings: { provider: "groq", model: "openai/gpt-oss-120b", effort: "high", maxOutputTokens: 1000, maxIterations: 6 },
     model,
     emit,
     recordUsage: async (u) => {
@@ -136,10 +136,40 @@ describe("runAgent", () => {
     expect(long.model.consumed()).toBe(0);
   });
 
+  it("saves progress on a long wait and resumes where it left off", async () => {
+    const saved: unknown[] = [];
+    let stored: unknown = null;
+    const checkpoint = {
+      load: async () => stored as never,
+      save: async (c: unknown) => {
+        saved.push(c);
+        stored = c;
+      },
+      clear: async () => {
+        stored = null;
+      },
+    };
+    // First invocation: one tool step, then the rate store says "wait 2 minutes".
+    const first = setup([{ toolCalls: [{ name: "lookup", input: { query: "step one" } }], headers: { "retry-after": "120" } }], { checkpoint });
+    await expect(runAgent(agent, { task: "x" }, first.ctx)).rejects.toBeInstanceOf(ResumeLaterError);
+    expect(saved).toHaveLength(1);
+    expect((stored as { steps: number }).steps).toBe(1);
+
+    // Second invocation: picks up the saved conversation and submits.
+    const second = setup([{ toolCalls: [{ name: "submit_answer", input: { theme: "Resumed theme", count: 2 } }] }], { checkpoint });
+    const result = await runAgent(agent, { task: "x" }, second.ctx);
+    expect(result.output.theme).toBe("Resumed theme");
+    expect(result.steps).toBe(2);
+    expect(second.emit.events[0].type).toBe("agent.resumed");
+    const prompt = JSON.stringify(second.model.calls[0]);
+    expect(prompt).toContain("step one");
+    expect(stored).toBeNull();
+  });
+
   it("stops at the iteration cap", async () => {
     const loop: Turn = { toolCalls: [{ name: "lookup", input: { query: "again" } }] };
     const { ctx } = setup(Array(10).fill(loop), {
-      settings: { provider: "groq", model: "openai/gpt-oss-120b", effort: "high", maxIterations: 3 },
+      settings: { provider: "groq", model: "openai/gpt-oss-120b", effort: "high", maxOutputTokens: 1000, maxIterations: 3 },
     });
     await expect(runAgent(agent, {}, ctx)).rejects.toThrow(/no answer within 3 steps/);
   });

@@ -54,6 +54,9 @@ export function nodeStates(events: LiveEvent[]): Record<string, NodeState> {
       case "agent.started":
         set(e.agentId, { status: "running", model: p.model as string | undefined, promptVersion: p.promptVersion as string | undefined, detail: undefined });
         break;
+      case "agent.resumed":
+        set(e.agentId, { status: "running", detail: "resumed after a rate-limit wait" });
+        break;
       case "agent.thinking":
       case "tool.called":
       case "tool.result":

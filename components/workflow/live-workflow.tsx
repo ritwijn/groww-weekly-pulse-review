@@ -161,6 +161,7 @@ function AgentCard({ node, state }: { node: GraphNode; state?: NodeState }) {
 const typeLabel: Record<string, string> = {
   "run.state": "Run state",
   "agent.started": "Started",
+  "agent.resumed": "Resumed",
   "agent.thinking": "Thinking",
   "tool.called": "Tool call",
   "tool.result": "Tool result",
