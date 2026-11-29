@@ -6,7 +6,7 @@
 | Last updated | 2026-11-29 |
 | Derived from | [`docs/architecture.md`](architecture.md) · [`docs/PRD.md`](PRD.md) |
 | Coding standards | [`docs/code-quality.md`](code-quality.md) |
-| Target | Next.js + TypeScript on Vercel Hobby · Neon Postgres · Claude Opus 5.5 |
+| Target | Next.js + TypeScript on Vercel Hobby · Neon Postgres · Groq (free tier) by default, Claude optional per agent |
 
 This is the build plan: what to build, in what order, which files each step touches, and how each step is verified. Section references like `§6` point to `architecture.md`; IDs like `[MCP-3]` point to the PRD.
 
@@ -20,7 +20,7 @@ This is the build plan: what to build, in what order, which files each step touc
 |---|---|---|---|
 | P0 | Accounts, repo and limits verified | (prereq) | n/a |
 | P1 | Skeleton deployed: app, DB, auth, About page | M1 | P0 |
-| P2 | Review collection: fetch, clean, store, cron, CSV in and out | M2 | P1 |
+| P2 | Review collection: fetch, clean, store, cron, seed dataset, CSV downloads | M2 | P1 |
 | P3 | Agent runtime: `runAgent`, event log, tools framework, fake LLM | M3 (part) | P1 |
 | P4 | Agents 1–6 + validators, run end to end up to QA | M3 | P2, P3 |
 | P5 | Orchestration: durable workflow, state machine, Run now | M3/M4 | P4 |
@@ -39,7 +39,8 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 - [ ] Vercel account (Hobby) linked to GitHub.
 - [ ] GitHub repo created; this folder initialized with `git init`, default branch `main`.
 - [ ] Neon Postgres added through the **Vercel Marketplace** (this sets `DATABASE_URL` in Vercel automatically). Create a separate Neon branch for local development and tests.
-- [ ] Anthropic API key with billing set up; a monthly spend limit set in the Console.
+- [ ] Groq account and API key (free tier) from console.groq.com. Note the account's actual free-plan limits.
+- [ ] *(Optional, later)* Anthropic API key with a monthly spend limit, only if an agent is switched to Claude.
 
 ### Verify before writing code (record results in `docs/architecture.md` §17)
 | Check | How | Decision it drives |
@@ -49,8 +50,22 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 | Vercel Workflow (DevKit) on Hobby: availability, quotas, current API (`"use workflow"`, `"use step"`, hooks) | Vercel docs + package README | Workflow (ADR-5) vs. DB step-machine fallback |
 | Groww Play Store package | Play Store URL `?id=` (expected `com.nextbillion.groww`; confirm) | `config/app.ts` |
 | Groww App Store ID | App Store URL `/id<digits>`; confirm | `config/app.ts` |
-| Anthropic TS SDK: tool runner, `betaZodTool`, structured outputs, server-side fallback, web search/fetch tool types | SDK README / docs | `lib/agents/runAgent.ts` |
+| Groq models, free limits, tool use, structured outputs, reasoning | Groq docs | `config/app.ts`, `lib/llm/` |
+| Vercel AI SDK: multi-step tool calling, Groq + Anthropic providers, mock provider for tests | Installed package docs | `lib/llm/`, `lib/agents/runAgent.ts` |
 | MCP TS SDK: Streamable HTTP server in a Next.js route handler + client transport | SDK README | `app/api/mcp/route.ts`, `lib/mcp/client.ts` |
+
+### P0 results (verified 2026-11-29)
+| Check | Result |
+|---|---|
+| Hobby function duration | 300 s default = max (Fluid compute). Bundle 250 MB uncompressed. → step budget ≤ 240 s stands. |
+| Hobby cron | 100 jobs/project, at most once per day, precision ±59 min (fires within the scheduled hour). Docs note cron jobs are moving to "Schedules"; check for migration notes at P5. |
+| Vercel Workflow on Hobby | Available. Hobby includes 50k Workflow Events/month and 1 GB data written; no data retention on Hobby. Per run: 10k steps, 25k events, 50 MB payload. Each step is capped by the function limit (300 s). Package `workflow`; `"use workflow"` / `"use step"`; start with `start()` from `workflow/api`; human pause with `defineHook()` from `workflow` → `.create({ token })` in the workflow, `.resume(token, data)` from a route. Next.js config wrapper: read the package README at P5. |
+| Groww Play Store package | `com.nextbillion.groww` (listing title "Groww Stocks, Mutual Fund, IPO") |
+| Groww App Store ID | `1404871703` (developer "Billionbrains Garage Ventures Private Limited") |
+| Next.js | 16.4.6 with Cache Components + Partial Prefetching on by default: request-time reads (cookies, DB) must sit behind `<Suspense>`. Read `node_modules/next/dist/docs/` before using new APIs. |
+| UI kit | shadcn/ui `base-nova` style, built on Base UI (use the `render` prop, not `asChild`). |
+| Groq | Agents: `openai/gpt-oss-120b`; classification: `openai/gpt-oss-20b` (separate rate-limit bucket). Both production, 131k context, strict JSON-schema output, tool use (no parallel calls), reasoning returned in `message.reasoning`. **Structured outputs can't be combined with tool use or streaming** → agents finish via a submit tool. Developer-plan table: 30 RPM, 1k RPD, 8k TPM, 200k TPD per model; free-plan values not shown on the page, so check the account. Built-in `browser_search` exists but can't be domain-restricted → not used. |
+| AI SDK and MCP SDK details | Checked from the installed packages at P3 and P7. |
 
 **DoD P0:** accounts ready, the repo exists, and every row above has a recorded answer.
 
@@ -64,8 +79,8 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
    - Add shadcn/ui (`npx shadcn@latest init`) and these base components: button, card, badge, table, tabs, dialog, textarea, input, toast.
    - Tooling: Prettier, `tsc --noEmit` script, Vitest, Playwright. Scripts: `lint`, `typecheck`, `test`, `test:e2e`, `db:generate`, `db:migrate`, `db:seed`.
 2. **Config & env**
-   - `config/app.ts`: typed config object (§12) including store IDs, window weeks (12), min fee mentions (5), allow-list, tone blocklist, per-agent model and effort, run token budget, manual run cap (5/day), placeholder recipients, schedule label "Mondays 09:00 IST".
-   - `lib/env.ts`: Zod-validated server env (`ANTHROPIC_API_KEY`, `DATABASE_URL`, `ADMIN_PASSCODE_HASH`, `SESSION_SECRET`, `CRON_SECRET`, `MCP_INTERNAL_TOKEN`). Import only from server code (`import "server-only"`).
+   - `config/app.ts`: typed config object (§12) including store IDs, window weeks (12), min fee mentions (5), allow-list, tone blocklist, per-agent provider / model / effort, run token budget, manual run cap (2/day), placeholder recipients, schedule label "Mondays 09:00 IST".
+   - `lib/env.ts`: Zod-validated server env (`GROQ_API_KEY`, optional `ANTHROPIC_API_KEY`, `DATABASE_URL`, `ADMIN_PASSCODE_HASH`, `SESSION_SECRET`, `CRON_SECRET`, `MCP_INTERNAL_TOKEN`). Import only from server code (`import "server-only"`).
    - `.env.example` committed; `.env.local` git-ignored.
 3. **Database**
    - Drizzle + `@neondatabase/serverless`. `lib/db/schema.ts` containing **all tables from §7** now, so later phases don't need disruptive migrations.
@@ -112,21 +127,22 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 4. **Store**: `lib/collect/store.ts`
    - Upsert with `ON CONFLICT (source, source_review_id) DO NOTHING`. Return inserted count.
    - `collect(runId)` per source → writes a `CollectionReport` artifact `{ perSource: {fetched, inserted, warnings}, dropped: {reason: n}, windowCoverageWeeks }`.
-5. **Seed data**
-   - `data/reviews.seed.csv`: an initial backfill, made by running the fetchers locally once (gives 12 weeks of history on day one). `npm run db:seed` imports it, along with `data/sources.seed.json`.
-6. **CSV import and export**
-   - `app/api/reviews/import/route.ts` (admin): ≤ 5 MB, columns `review_id,date,rating,review_text[,source]`, validated with Zod, same cleaning and PII path, `source = 'csv'`.
-   - `app/api/reviews/export/route.ts`: streams CSV for a `runId` or the current window `[RC-7]`.
-7. **Reviews page**: table with filters (source, rating, theme once available), pagination, export button, admin-only import.
+5. **Seed dataset** (developer-only, command line; never through the app)
+   - `scripts/backfill.ts`: runs the fetchers locally once for ~12 weeks, cleans and PII-scrubs, writes `data/reviews.seed.csv` (committed).
+   - `npm run db:seed`: loads `data/reviews.seed.csv` (rows tagged `dataset = 'seed'`) and `data/sources.seed.json` into the database. Idempotent.
+   - Scheduled collection tags new rows `dataset = 'scraped'`.
+6. **CSV downloads** (public, read-only; **no upload route exists**) `[RC-7]`
+   - `app/api/reviews/export/route.ts` `GET ?set=seed|scraped|window|run&runId=…`: streams CSV (`review_id, source, dataset, date, rating, text`, plus `theme` for `run`). `Content-Disposition: attachment`. Formula-injection safe (prefix cells starting with `= + - @` with `'`).
+7. **Reviews page**: table with filters (source, dataset, rating, theme once available), pagination, and a "Download CSV" menu for the four sets.
 8. **Cron route (temporary)**: `app/api/cron/weekly/route.ts` checks `Authorization: Bearer ${CRON_SECRET}` and calls `collect()` directly. P5 replaces this with "start workflow".
 
 ### Tests
-- Unit: every drop rule; PII patterns (positive and negative cases); CSV parsing errors.
+- Unit: every drop rule; PII patterns (positive and negative cases); CSV writer escaping and formula-injection guard; seed loader idempotency.
 - Integration: fetchers against **recorded fixtures** (no live network in CI); idempotent upsert (running twice inserts 0 the second time).
 - Route: the cron route rejects a missing or wrong secret.
 - Manual: one live fetch locally per store; record counts.
 
-**DoD P2:** production holds ≥ 8 weeks of reviews from both stores; a cron-triggered collect works (trigger it by hand with the secret); CSV round-trip works.
+**DoD P2:** production holds ≥ 8 weeks of reviews from both stores; a cron-triggered collect works (trigger it by hand with the secret); every CSV download works; no upload route exists (route test asserts `POST` to reviews endpoints returns 405).
 
 ---
 
@@ -139,27 +155,32 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 2. **Events**: `lib/events.ts`
    - `emit(runId, agentId, type, payload)`: assigns a monotonic `seq` per run (`SELECT COALESCE(MAX(seq),0)+1` inside a transaction, or a per-run sequence row), truncates large payloads to 8 KB plus a hash, and scrubs any PII again.
    - `readEvents(runId, afterSeq)`.
-3. **LLM client**: `lib/llm/client.ts`
-   - One `Anthropic` client (server-only), 120 s timeout, `maxRetries: 2`.
-   - Pricing table for the configured models → `costUsd(usage)`. Writes `llm_usage` rows.
+3. **Model layer**: `lib/llm/`
+   - `models.ts`: maps config `{ provider: 'groq' | 'anthropic', model }` to an AI SDK model (`@ai-sdk/groq`, `@ai-sdk/anthropic`). Fails fast, before a run starts, if an agent's provider has no API key.
+   - `rateLimiter.ts`: per-model token and request counters (minute and day) in Postgres, updated from `x-ratelimit-*` response headers; `reserve(model, estimatedTokens)` returns "go" or "wait N seconds". Honours `retry-after` on 429.
+   - `pricing.ts`: price table per model ($0 for Groq free tier) → `costUsd(usage)`. Writes `llm_usage` rows.
+   - 120 s timeout per call; retries with backoff on 429/5xx (max 3).
 4. **`runAgent`**: `lib/agents/runAgent.ts`
    - Input: an `AgentDefinition` (§5 shape), input JSON, and `ctx { runId, budget, emit }`.
-   - Uses the SDK **tool runner** with the agent's `betaZodTool`s (`strict: true`), `thinking: { type: "adaptive", display: "summarized" }`, `output_config: { effort, format: <agent output JSON schema> }`, streaming, and server-side fallbacks (`betas: ["server-side-fallback-2026-07-01"]`, `fallbacks: "default"`). *Check the exact parameter names against the SDK during P0.*
-   - Per-turn hooks emit `agent.thinking` (summaries), `tool.called` and `tool.result`. Checks `stop_reason` (`refusal`, `max_tokens`) before reading content.
+   - Uses AI SDK multi-step tool calling with the agent's tools plus an auto-generated **`submit_<output>` tool** (input schema = the agent's Zod output schema). The loop stops when the agent calls the submit tool. *Check the exact AI SDK APIs against the installed version.*
+   - Provider options per config: gpt-oss `reasoning_effort`; Claude `effort` + summarized thinking.
+   - Per-step callbacks emit `agent.thinking` (reasoning text), `tool.called` and `tool.result`.
+   - Before each model call, asks the rate limiter. If the wait is short (< 20 s), sleeps in place; if longer, ends the step with a "resume after N s" signal so the workflow can `sleep()` without holding a function open.
    - Enforces `maxIterations` and the run token budget; aborts with `agent.failed` and a clear reason.
-   - Validates the final output with Zod; on failure, sends one repair turn with the validation errors, then fails.
+   - Validates submit-tool arguments with Zod; on failure, returns the errors as the tool result so the agent can retry (max 2), then fails.
    - Returns `{ output, usage, durationMs }` and writes an artifact.
    - Wraps all tool executions: catches errors and returns them as `is_error` tool results instead of crashing the loop.
 5. **Tool framework**: `lib/tools/defineTool.ts`
-   - A thin wrapper over `betaZodTool` that adds `kind: 'read' | 'propose'`. Code review rule: no tool of another kind may exist (lint rule or unit test that scans the registry).
-6. **Fake LLM**: `tests/fakes/fakeClaude.ts`
-   - Replays scripted turns (tool calls, final JSON, invalid JSON, refusal) so agents and workflows can be tested without the API.
+   - A thin wrapper over the AI SDK `tool()` helper that adds `kind: 'read' | 'propose' | 'submit'`. Code review rule: no tool of another kind may exist (lint rule or unit test that scans the registry).
+6. **Fake LLM**: `tests/fakes/fakeModel.ts`
+   - Built on the AI SDK's mock model. Replays scripted turns (tool calls, submit calls with valid or invalid arguments, 429s, errors) so agents and workflows can be tested without any API.
 
 ### Tests
-- `runAgent` with the fake: happy path; tool error recovery; invalid output → repair → success; repair failure → `agent.failed`; refusal handling; iteration cap; budget cap; events emitted in order.
-- Tool registry test: every tool is `read` or `propose`.
+- `runAgent` with the fake: happy path; tool error recovery; invalid submit → retry → success; repeated invalid submit → `agent.failed`; 429 → wait/resume signal; iteration cap; budget cap; events emitted in order.
+- Rate limiter: counters, header parsing, minute/day windows, `retry-after`.
+- Tool registry test: every tool is `read`, `propose` or `submit`.
 
-**DoD P3:** a "hello" demo agent with one read tool runs against the real API from a local script and writes events and usage to the DB.
+**DoD P3:** a "hello" demo agent with one read tool runs against Groq from a local script and writes events and usage to the DB. The same agent runs on the fake model in tests.
 
 ---
 
@@ -184,7 +205,7 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 ### 4.2 Theme Analyst (two steps on Hobby)
 - Tools: `get_review_stats` (counts by week, source, rating), `sample_reviews({n, stratify, rating?, week?})`, `search_reviews({query, limit})` (Postgres `ILIKE` / `to_tsvector` full-text), `classify_reviews({themes})`, `get_theme_stats()`.
 - **Define step:** the agent samples and searches, then outputs a draft `ThemeSet` (≤ 5 themes with inclusion rules + an "Other" bucket).
-- **Classify steps:** code splits the window into batches of 100. Each batch is one LLM call (structured output `[{review_id, theme_id}]`, effort `medium`) and one workflow step. Results go to `run_reviews`.
+- **Classify steps:** code takes up to `maxReviewsToClassify` (1,500) reviews (stratified sample if more; shares labelled as estimates) and splits them into batches of 100. Each batch is one call to `gpt-oss-20b` (strict JSON-schema output `[{review_id, theme_id}]`, reasoning effort `low`) and one workflow step, paced by the rate limiter. Results go to `run_reviews`.
 - **Refine step:** code computes stats (share, average rating, negative share, recency-weighted score). If Other > 15% or overlap is flagged, the agent revises the definitions once and the classify steps re-run for the affected batches only.
 - Output: `themes` with code-filled stats, `top_themes` by score.
 
@@ -202,7 +223,7 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 - Writes summaries, the observation and actions only. Quotes and stats are injected by the renderer.
 
 ### 4.6 Explainer Writer
-- Tools: `get_source_library({fee_topic})`; server tools `web_search_20260209` and `web_fetch_20260209` with `allowed_domains` = config allow-list and `max_uses` (search 3, fetch 4).
+- Tools: `get_source_library({fee_topic})`; `fetch_official_page({url})`: our fetcher; rejects any host not on the allow-list (registrable-domain match, no redirects off-list), 15 s timeout, HTML → text, capped at 20 KB, records fetch time. Max 4 fetches per run.
 - Output `FeeExplainer` with `sources: [{id|url, fetched_at}]`; code maps IDs to URLs and sets `last_checked`.
 - No grounded source → `NEEDS_ATTENTION`.
 
@@ -238,7 +259,7 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
    - `runs.next_step`; `POST /api/internal/step` (token-protected) runs one step, then calls itself with `fetch` (not awaited) for the next. Approval = waiting state; the decision route calls `executeMcp` directly.
 4. **Triggers**
    - `app/api/cron/weekly/route.ts` → `orchestrator.startRun('cron')`.
-   - `app/api/runs/route.ts` `POST` (admin; rate limit 5/day; rejects if a pre-approval run is active `[RC-2]`).
+   - `app/api/runs/route.ts` `POST` (admin; rate limit 2/day; rejects if a pre-approval run is active `[RC-2]`).
 5. **Failure handling**
    - Step error → retried by Workflow (max 2 for LLM steps; collect steps continue with warnings). Unrecoverable → `FAILED` with an `error` summary; earlier artifacts stay visible.
    - `NEEDS_ATTENTION` path for validation failures after retries, or no fee issue.
@@ -317,8 +338,8 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 
 ## P8. Hardening (M6)
 
-- [ ] **Cost guard:** per-run token budget enforced; spend shown on the run and the dashboard; manual run cap of 5/day; alert banner if a run exceeds $2.
-- [ ] **Timeouts:** every external call has one (scrapers 20 s, Claude 120 s, MCP 30 s). Step duration logged; any step > 200 s gets split.
+- [ ] **Quota guard:** per-run token budget enforced; tokens (and cost, for any Claude agent) shown on the run and the dashboard; manual run cap of 2/day; banner when today's Groq quota is nearly used.
+- [ ] **Timeouts:** every external call has one (scrapers 20 s, LLM calls 120 s, page fetches 15 s, MCP 30 s). Step duration logged; any step > 200 s gets split.
 - [ ] **Error states:** friendly UI for `FAILED`, `NEEDS_ATTENTION` (with the reason and an "edit by hand" path), scraper warnings, and an empty DB.
 - [ ] **Security pass** (§10): CSRF on mutations; security headers (CSP, `X-Frame-Options`, `Referrer-Policy`) in `next.config`; Markdown rendered with sanitization (`rehype-sanitize`); no secrets in client bundles (check the build output); login rate limit verified. Record ASVS requirement IDs and evidence in the README.
 - [ ] **Accessibility:** keyboard pass over every page; axe clean; status never shown by color alone.
@@ -360,8 +381,8 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 | `drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless` | DB | P1 |
 | `zod` | Schemas and validation | P1 |
 | `google-play-scraper`, `app-store-scraper` | Review fetch | P2 |
-| `papaparse` | CSV | P2 |
-| `@anthropic-ai/sdk` | Agents | P3 |
+| `papaparse` | CSV reading (seed loader) and writing (downloads) | P2 |
+| `ai`, `@ai-sdk/groq`, `@ai-sdk/anthropic` | Model layer (Groq default, Claude optional) | P3 |
 | `zod-to-json-schema` (only if the Zod version lacks built-in JSON Schema) | Structured outputs | P3 |
 | `workflow` (Vercel Workflow DevKit; confirm the package name in P0) | Orchestration | P5 |
 | `@xyflow/react` | Workflow graph | P6 |
@@ -376,7 +397,8 @@ Check every new dependency's maintenance status and run `npm audit` on it before
 | Name | Where | Notes |
 |---|---|---|
 | `DATABASE_URL` | Vercel (set by Neon integration), `.env.local` | Neon dev branch locally |
-| `ANTHROPIC_API_KEY` | Vercel, `.env.local` | Server-only |
+| `GROQ_API_KEY` | Vercel, `.env.local` | Required from P3. Server-only |
+| `ANTHROPIC_API_KEY` | Vercel, `.env.local` | Optional; only if an agent is set to Claude. Server-only |
 | `ADMIN_PASSCODE_HASH` | Vercel, `.env.local` | From `scripts/hash-passcode.ts` |
 | `SESSION_SECRET` | Vercel, `.env.local` | 32+ random bytes |
 | `CRON_SECRET` | Vercel | Vercel sends it as a bearer token on cron calls |
@@ -388,7 +410,7 @@ Check every new dependency's maintenance status and run `npm audit` on it before
 | When | Check | If it fails |
 |---|---|---|
 | End of P0 | Workflow DevKit usable on Hobby | Build `stepMachine.ts` in P5 instead |
-| End of P2 | Both scrapers return data from Vercel's servers (not just locally) | Run collection locally on a schedule and upload the CSV; or rely on seed data + CSV import |
-| End of P4 | Golden-run cost ≤ $2 and every step ≤ 240 s | Larger classification batches with lower effort, or a cheaper model for classification only (configurable per agent) |
+| End of P2 | Both scrapers return data from Vercel's servers (not just locally) | Rely on the committed seed dataset; refresh it by running `scripts/backfill.ts` locally and redeploying |
+| End of P4 | Golden run fits in one day's Groq free quota, every step ≤ 240 s, and outputs pass the checks | Lower `maxReviewsToClassify`, tune batch size and pacing; switch a struggling agent to Claude once a key is added |
 | End of P5 | Cron-triggered run completes on production | Debug with Vercel function logs; fall back to Run now for the demo |
 | End of P7 | No MCP call without approval (test + manual) | Blocker: do not share the link until fixed |

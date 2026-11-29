@@ -41,3 +41,7 @@ pnpm-debug.log*
 
 # claude code local settings
 .claude/settings.local.json
+
+# local admin passcode (never commit)
+.admin-passcode.txt
+.env*
