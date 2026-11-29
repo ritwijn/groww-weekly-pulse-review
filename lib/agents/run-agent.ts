@@ -14,6 +14,8 @@ import {
 
 const MAX_SUBMIT_ERRORS = 3;
 const MAX_NUDGES = 2;
+/** Rejected tool calls (provider-side schema validation) the agent may correct before failing. */
+const MAX_TOOL_CALL_REPAIRS = 4;
 const DEFAULT_MAX_INLINE_WAIT_MS = 45_000;
 /** Leave this much of the invocation budget for the next model call after a wait. */
 const DEADLINE_MARGIN_MS = 40_000;
@@ -156,10 +158,13 @@ export async function runAgent<O extends z.ZodType>(
     },
   ];
   let nudges = resumed?.nudges ?? 0;
+  let repairs = 0;
 
   try {
     for (; nudges <= MAX_NUDGES && output === undefined; nudges++) {
-      const result = await generateText({
+      let result: Awaited<ReturnType<typeof generateText>>;
+      try {
+        result = await generateText({
         model: ctx.model,
         system: agent.system.text,
         messages,
@@ -191,6 +196,23 @@ export async function runAgent<O extends z.ZodType>(
         },
         onStepEnd,
       });
+      } catch (error) {
+        // Some providers (Groq) validate tool arguments server-side and reject the whole request.
+        // Treat that like a failed tool call: tell the agent what was wrong and let it try again.
+        const rejection = toolCallRejection(error);
+        if (!rejection || repairs >= MAX_TOOL_CALL_REPAIRS) throw error;
+        repairs++;
+        if (rejection.includes(submitName)) submitErrors++;
+        await ctx.emit(agent.id, "tool.result", { step: steps, error: `Tool call rejected: ${rejection.slice(0, 400)}` });
+        messages.push(...produced, {
+          role: "user",
+          content: `Your last tool call was rejected because its arguments didn't match the tool's schema: ${rejection.slice(0, 600)}\nFix the arguments and call the tool again.`,
+        });
+        produced.length = 0;
+        if (submitErrors >= MAX_SUBMIT_ERRORS) throw new AgentFailedError(agent.id, "output failed validation 3 times");
+        nudges--; // a repair isn't a nudge
+        continue;
+      }
 
       if (output !== undefined) break;
       if (submitErrors >= MAX_SUBMIT_ERRORS) throw new AgentFailedError(agent.id, "output failed validation 3 times");
@@ -224,6 +246,18 @@ export async function runAgent<O extends z.ZodType>(
   const durationMs = Date.now() - started;
   await ctx.emit(agent.id, "agent.finished", { steps, durationMs, ...totals });
   return { output: output as z.infer<O>, usage: totals, steps, durationMs };
+}
+
+/** Returns the provider's message if a request failed because a tool call didn't match its schema. */
+export function toolCallRejection(error: unknown): string | null {
+  const apiError = APICallError.isInstance(error)
+    ? error
+    : APICallError.isInstance((error as { lastError?: unknown })?.lastError)
+      ? (error as { lastError: APICallError }).lastError
+      : null;
+  if (!apiError || apiError.statusCode !== 400) return null;
+  const text = `${apiError.message} ${apiError.responseBody ?? ""}`;
+  return /tool call validation failed|tool_use_failed|did not match schema/i.test(text) ? text : null;
 }
 
 function toAgentError(error: unknown, agentId: string, key: string, now: Date): Error {

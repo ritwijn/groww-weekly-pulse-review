@@ -11,7 +11,8 @@ export type Turn =
       usage?: { input: number; output: number };
     }
   | { error: "rate_limit"; retryAfterSeconds: number }
-  | { error: "server" };
+  | { error: "server" }
+  | { error: "tool_rejected"; tool: string };
 
 let callCounter = 0;
 
@@ -34,6 +35,15 @@ export function fakeModel(turns: Turn[]) {
             requestBodyValues: {},
             statusCode: 429,
             responseHeaders: { "retry-after": String(turn.retryAfterSeconds) },
+            isRetryable: false,
+          });
+        }
+        if (turn.error === "tool_rejected") {
+          throw new APICallError({
+            message: `tool call validation failed: parameters for tool ${turn.tool} did not match schema: errors: [/limit: maximum: got 20, want 15]`,
+            url: "https://api.groq.com/openai/v1/chat/completions",
+            requestBodyValues: {},
+            statusCode: 400,
             isRetryable: false,
           });
         }

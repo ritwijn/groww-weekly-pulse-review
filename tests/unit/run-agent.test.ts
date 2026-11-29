@@ -166,6 +166,16 @@ describe("runAgent", () => {
     expect(stored).toBeNull();
   });
 
+  it("lets the agent correct a tool call the provider rejected", async () => {
+    const { ctx, emit } = setup([
+      { error: "tool_rejected", tool: "lookup" },
+      { toolCalls: [{ name: "submit_answer", input: { theme: "Recovered", count: 1 } }] },
+    ]);
+    const result = await runAgent(agent, {}, ctx);
+    expect(result.output.theme).toBe("Recovered");
+    expect(emit.events.some((e) => e.type === "tool.result" && String(e.payload.error).includes("rejected"))).toBe(true);
+  });
+
   it("stops at the iteration cap", async () => {
     const loop: Turn = { toolCalls: [{ name: "lookup", input: { query: "again" } }] };
     const { ctx } = setup(Array(10).fill(loop), {

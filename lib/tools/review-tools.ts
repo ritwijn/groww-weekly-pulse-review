@@ -10,6 +10,8 @@ import { isVerbatim } from "@/lib/validate/checks";
 import { defineTool } from "./define-tool";
 import { fetchOfficialPage, type FetchedPage } from "./fetch-page";
 
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
+
 const brief = (r: RunReview) => ({
   id: r.handle,
   rating: r.rating,
@@ -75,19 +77,19 @@ export function sampleReviewsTool({ db, runId }: ToolEnv) {
     kind: "read",
     description: "A random-looking but repeatable sample of reviews from the classified sample. Optionally filter by star rating.",
     input: z.object({
-      n: z.number().int().min(1).max(25),
-      rating: z.number().int().min(1).max(5).optional(),
-      max_rating: z.number().int().min(1).max(5).optional(),
-      offset_seed: z.string().max(20).optional().describe("Change this to get a different sample"),
+      n: z.number().int().describe("How many reviews (max 25)"),
+      rating: z.number().int().optional().describe("Only this star rating (1–5)"),
+      max_rating: z.number().int().optional().describe("Only ratings at or below this (1–5)"),
+      offset_seed: z.string().optional().describe("Change this to get a different sample"),
     }),
     execute: async ({ n, rating, max_rating, offset_seed }) => {
       const { rows, total } = await queryRunReviews(db, runId, {
-        rating,
-        maxRating: max_rating,
+        rating: rating ? clamp(rating, 1, 5) : undefined,
+        maxRating: max_rating ? clamp(max_rating, 1, 5) : undefined,
         sampleOnly: true,
-        limit: n,
+        limit: clamp(n, 1, 25),
         order: "shuffled",
-        orderSeed: offset_seed,
+        orderSeed: offset_seed?.slice(0, 20),
       });
       return { matching: total, reviews: rows.map(brief) };
     },
@@ -100,12 +102,18 @@ export function searchReviewsTool({ db, runId }: ToolEnv) {
     kind: "read",
     description: "Find reviews (whole analysis window) containing any of the given words or phrases, case-insensitive.",
     input: z.object({
-      phrases: z.array(z.string().min(2).max(40)).min(1).max(6),
-      max_rating: z.number().int().min(1).max(5).optional(),
-      limit: z.number().int().min(1).max(15).default(10),
+      phrases: z.array(z.string()).describe("1–6 words or short phrases"),
+      max_rating: z.number().int().optional().describe("Only ratings at or below this (1–5)"),
+      limit: z.number().int().optional().describe("How many reviews (default 10, max 15)"),
     }),
     execute: async ({ phrases, max_rating, limit }) => {
-      const { rows, total } = await queryRunReviews(db, runId, { pattern: phrasesPattern(phrases), maxRating: max_rating, limit });
+      const usable = phrases.map((p) => p.trim().slice(0, 40)).filter((p) => p.length >= 2).slice(0, 6);
+      if (usable.length === 0) return { error: "Give at least one word or phrase of 2+ characters." };
+      const { rows, total } = await queryRunReviews(db, runId, {
+        pattern: phrasesPattern(usable),
+        maxRating: max_rating ? clamp(max_rating, 1, 5) : undefined,
+        limit: clamp(limit ?? 10, 1, 15),
+      });
       return { matching: total, reviews: rows.map(brief) };
     },
   });
@@ -116,9 +124,9 @@ export function getReviewsTool({ db, runId }: ToolEnv) {
     name: "get_reviews",
     kind: "read",
     description: "Full text of specific reviews by id (e.g. R12).",
-    input: z.object({ ids: z.array(ReviewHandle).min(1).max(5) }),
+    input: z.object({ ids: z.array(z.string()).describe('Up to 5 review ids like "R12"') }),
     execute: async ({ ids }) => {
-      const rows = await getRunReviews(db, runId, ids);
+      const rows = await getRunReviews(db, runId, ids.filter((id) => ReviewHandle.safeParse(id).success).slice(0, 5));
       return rows.map((r) => ({ ...brief(r), text: `<review id="${r.handle}">${snippet(r.text, 700)}</review>`, theme: r.themeId }));
     },
   });
@@ -132,9 +140,10 @@ export function keywordScanTool({ db, runId }: ToolEnv) {
       "Counts reviews mentioning each fee/charge keyword family across the whole window, with example reviews. Counts come from code and are exact.",
     input: z.object({
       families: z.array(z.string()).optional().describe("Family names to scan; omit to scan all"),
-      examples: z.number().int().min(0).max(4).default(2),
+      examples: z.number().int().optional().describe("Example reviews per family (default 2, max 4)"),
     }),
-    execute: async ({ families, examples }) => {
+    execute: async ({ families, examples: requested }) => {
+      const examples = clamp(requested ?? 2, 0, 4);
       const names = (families?.length ? families : Object.keys(appConfig.feeKeywordFamilies)).filter(
         (f) => f in appConfig.feeKeywordFamilies,
       );
@@ -179,12 +188,18 @@ export function reviewsByThemeTool({ db, runId }: ToolEnv) {
     kind: "read",
     description: "Classified reviews in one theme (use T0 for Other), lowest ratings first when max_rating is set.",
     input: z.object({
-      theme_id: z.string().regex(/^T[0-5]$/),
-      limit: z.number().int().min(1).max(10).default(6),
-      max_rating: z.number().int().min(1).max(5).optional(),
+      theme_id: z.string().describe("T1..T5, or T0 for Other"),
+      limit: z.number().int().optional().describe("How many reviews (default 6, max 10)"),
+      max_rating: z.number().int().optional().describe("Only ratings at or below this (1–5)"),
     }),
     execute: async ({ theme_id, limit, max_rating }) => {
-      const { rows, total } = await queryRunReviews(db, runId, { themeId: theme_id, maxRating: max_rating, limit, order: "shuffled" });
+      if (!/^T[0-5]$/.test(theme_id)) return { error: 'theme_id must be T0..T5' };
+      const { rows, total } = await queryRunReviews(db, runId, {
+        themeId: theme_id,
+        maxRating: max_rating ? clamp(max_rating, 1, 5) : undefined,
+        limit: clamp(limit ?? 6, 1, 10),
+        order: "shuffled",
+      });
       return { matching: total, reviews: rows.map((r) => ({ ...brief(r), text: `<review id="${r.handle}">${snippet(r.text, 400)}</review>` })) };
     },
   });
@@ -195,8 +210,9 @@ export function verifyQuoteTool({ db, runId }: ToolEnv) {
     name: "verify_quote",
     kind: "read",
     description: "Checks that a quote is a word-for-word, contiguous span of the review and within the word limit.",
-    input: z.object({ review_id: ReviewHandle, text: z.string().min(1).max(600) }),
+    input: z.object({ review_id: z.string().describe('Review id like "R12"'), text: z.string() }),
     execute: async ({ review_id, text }) => {
+      if (!ReviewHandle.safeParse(review_id).success) return { ok: false, reason: 'review_id must look like "R123"' };
       const [review] = await getRunReviews(db, runId, [review_id]);
       if (!review) return { ok: false, reason: `${review_id} is not a review in this run` };
       const words = countWords(text);
@@ -214,8 +230,8 @@ export function countWordsTool() {
     name: "count_words",
     kind: "read",
     description: "Counts words in Markdown the same way the validator does.",
-    input: z.object({ markdown: z.string().max(10_000) }),
-    execute: async ({ markdown }) => ({ words: countWords(markdown), limit: appConfig.outputs.pulseMaxWords }),
+    input: z.object({ markdown: z.string() }),
+    execute: async ({ markdown }) => ({ words: countWords(markdown.slice(0, 10_000)), limit: appConfig.outputs.pulseMaxWords }),
   });
 }
 
@@ -246,7 +262,7 @@ export function fetchOfficialPageTool(env: ToolEnv) {
     name: "fetch_official_page",
     kind: "read",
     description: `Fetches an official page (only ${appConfig.officialDomains.join(", ")}) to confirm current figures. Returns plain text.`,
-    input: z.object({ url: z.string().url() }),
+    input: z.object({ url: z.string().describe("An https URL on an official domain") }),
     execute: async ({ url }) => {
       if ((env.fetched?.size ?? 0) >= 4) return { error: "Fetch limit (4 per run) reached; use the source library." };
       try {
