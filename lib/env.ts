@@ -1,0 +1,33 @@
+import "server-only";
+import { z } from "zod";
+
+const ServerEnvSchema = z.object({
+  DATABASE_URL: z.string().url(),
+  ADMIN_PASSCODE_HASH: z.string().startsWith("scrypt$"),
+  SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
+  CRON_SECRET: z.string().min(16),
+  MCP_INTERNAL_TOKEN: z.string().min(32),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  APP_BASE_URL: z.string().url().optional(),
+});
+
+export type ServerEnv = z.infer<typeof ServerEnvSchema>;
+
+let cached: ServerEnv | undefined;
+
+/**
+ * Validated server environment. Parsed lazily so `next build` doesn't need
+ * runtime secrets; throws a readable error naming the missing variables.
+ */
+export function serverEnv(): ServerEnv {
+  if (cached) return cached;
+  const parsed = ServerEnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const problems = parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid server environment: ${problems}`);
+  }
+  cached = parsed.data;
+  return cached;
+}

@@ -52,6 +52,18 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 | Anthropic TS SDK: tool runner, `betaZodTool`, structured outputs, server-side fallback, web search/fetch tool types | SDK README / docs | `lib/agents/runAgent.ts` |
 | MCP TS SDK: Streamable HTTP server in a Next.js route handler + client transport | SDK README | `app/api/mcp/route.ts`, `lib/mcp/client.ts` |
 
+### P0 results (verified 2026-11-29)
+| Check | Result |
+|---|---|
+| Hobby function duration | 300 s default = max (Fluid compute). Bundle 250 MB uncompressed. → step budget ≤ 240 s stands. |
+| Hobby cron | 100 jobs/project, at most once per day, precision ±59 min (fires within the scheduled hour). Docs note cron jobs are moving to "Schedules"; check for migration notes at P5. |
+| Vercel Workflow on Hobby | Available. Hobby includes 50k Workflow Events/month and 1 GB data written; no data retention on Hobby. Per run: 10k steps, 25k events, 50 MB payload. Each step is capped by the function limit (300 s). Package `workflow`; `"use workflow"` / `"use step"`; start with `start()` from `workflow/api`; human pause with `defineHook()` from `workflow` → `.create({ token })` in the workflow, `.resume(token, data)` from a route. Next.js config wrapper: read the package README at P5. |
+| Groww Play Store package | `com.nextbillion.groww` (listing title "Groww Stocks, Mutual Fund, IPO") |
+| Groww App Store ID | `1404871703` (developer "Billionbrains Garage Ventures Private Limited") |
+| Next.js | 16.4.6 with Cache Components + Partial Prefetching on by default: request-time reads (cookies, DB) must sit behind `<Suspense>`. Read `node_modules/next/dist/docs/` before using new APIs. |
+| UI kit | shadcn/ui `base-nova` style, built on Base UI (use the `render` prop, not `asChild`). |
+| Anthropic and MCP SDK details | Checked from the installed packages at P3 and P7. |
+
 **DoD P0:** accounts ready, the repo exists, and every row above has a recorded answer.
 
 ---
