@@ -1,6 +1,6 @@
 import { APICallError, generateText, isStepCount, type ModelMessage, type StepResult, type ToolSet, tool } from "ai";
 import type { z } from "zod";
-import { appConfig, GROQ_TPM_LIMIT } from "@/config/app";
+import { appConfig, PROVIDER_LIMITS } from "@/config/app";
 import { modelKey, providerOptionsFor } from "@/lib/llm/models";
 import { costUsd } from "@/lib/llm/pricing";
 import { estimateTokens, stateFromHeaders, waitMsFor } from "@/lib/llm/rate-limit";
@@ -114,7 +114,12 @@ export async function runAgent<O extends z.ZodType>(
     totals.outputTokens += outputTokens;
     ctx.budget.used += inputTokens + outputTokens;
 
-    await ctx.rateStore.update(key, stateFromHeaders(step.response.headers, now()));
+    const minGap = PROVIDER_LIMITS[ctx.settings.provider].minIntervalMs;
+    await ctx.rateStore.update(key, {
+      ...stateFromHeaders(step.response.headers, now()),
+      // Requests-per-second providers: hold the next call until the gap has passed.
+      ...(minGap ? { blockedUntil: new Date(now().getTime() + minGap) } : {}),
+    });
     await ctx.recordUsage({
       agentId: agent.id,
       model: key,
@@ -183,7 +188,8 @@ export async function runAgent<O extends z.ZodType>(
         ],
         prepareStep: async ({ messages: current }) => {
           // Groq counts the output cap against tokens-per-minute; trim harder if the request wouldn't fit.
-          const budgetForInput = GROQ_TPM_LIMIT - ctx.settings.maxOutputTokens - 300;
+          const limits = PROVIDER_LIMITS[ctx.settings.provider];
+          const budgetForInput = Math.min(limits.tpm, 60_000) - ctx.settings.maxOutputTokens - 300;
           let keep = appConfig.analysis.keepRecentToolResults;
           let trimmed = trimOldToolResults(current, keep);
           while (keep > 0 && estimateTokens(agent.system.text + JSON.stringify(trimmed) + toolSchemaText) > budgetForInput) {

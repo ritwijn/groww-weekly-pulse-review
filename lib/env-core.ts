@@ -7,7 +7,9 @@ const ServerEnvSchema = z.object({
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   CRON_SECRET: z.string().min(16),
   MCP_INTERNAL_TOKEN: z.string().min(32),
-  /** Required once agents run (Phase P3). */
+  /** Default LLM provider (Mistral free tier). */
+  MISTRAL_API_KEY: z.string().min(1).optional(),
+  /** Optional: Groq (free tier) for agents switched to it. */
   GROQ_API_KEY: z.string().min(1).optional(),
   /** Optional: only needed if an agent is configured to use Claude. */
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
@@ -45,5 +47,5 @@ export function appBaseUrl(): string {
 
 export function providerKeys() {
   const env = serverEnv();
-  return { groq: env.GROQ_API_KEY, anthropic: env.ANTHROPIC_API_KEY };
+  return { mistral: env.MISTRAL_API_KEY, groq: env.GROQ_API_KEY, anthropic: env.ANTHROPIC_API_KEY };
 }

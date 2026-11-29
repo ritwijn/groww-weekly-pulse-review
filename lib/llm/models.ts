@@ -1,16 +1,18 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGroq } from "@ai-sdk/groq";
+import { createMistral } from "@ai-sdk/mistral";
 import type { JSONValue, LanguageModel } from "ai";
 import type { LlmProvider, ModelSettings } from "@/config/app";
 
 export interface ProviderKeys {
+  mistral?: string;
   groq?: string;
   anthropic?: string;
 }
 
 export class MissingProviderKeyError extends Error {
   constructor(provider: LlmProvider) {
-    const envName = provider === "groq" ? "GROQ_API_KEY" : "ANTHROPIC_API_KEY";
+    const envName = { mistral: "MISTRAL_API_KEY", groq: "GROQ_API_KEY", anthropic: "ANTHROPIC_API_KEY" }[provider];
     super(`${envName} is not set, but an agent is configured to use ${provider}. Add the key or change config/app.ts.`);
     this.name = "MissingProviderKeyError";
   }
@@ -27,6 +29,8 @@ export function resolveModel(settings: ModelSettings, keys: ProviderKeys): Langu
   const key = keys[settings.provider];
   if (!key) throw new MissingProviderKeyError(settings.provider);
   switch (settings.provider) {
+    case "mistral":
+      return createMistral({ apiKey: key })(settings.model);
     case "groq":
       return createGroq({ apiKey: key })(settings.model);
     case "anthropic":
@@ -40,6 +44,9 @@ export function providerOptionsFor(
   opts: { parallelToolCalls?: boolean } = {},
 ): Record<string, Record<string, JSONValue>> {
   switch (settings.provider) {
+    case "mistral":
+      // One tool call per turn keeps the event timeline readable and the request rate low.
+      return { mistral: { parallelToolCalls: opts.parallelToolCalls ?? false } };
     case "groq":
       return {
         groq: {

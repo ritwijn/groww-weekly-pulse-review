@@ -12,7 +12,7 @@ export type AgentId =
   | "qa-critic"
   | "publisher";
 
-export type LlmProvider = "groq" | "anthropic";
+export type LlmProvider = "mistral" | "groq" | "anthropic";
 
 /** Mapped per provider: Groq gpt-oss `reasoning_effort`, Claude `effort`. */
 export type Effort = "low" | "medium" | "high";
@@ -46,8 +46,29 @@ const gptOss120: AgentSettings = {
 const qwen: AgentSettings = { ...gptOss120, model: "qwen/qwen3.8-27b" };
 const gptOss20: AgentSettings = { ...gptOss120, model: "openai/gpt-oss-20b" };
 
-/** Groq's tokens-per-minute limit per model; requests are sized to stay under it. */
-export const GROQ_TPM_LIMIT = 8000;
+/**
+ * Per-provider pacing. `tpm`: tokens per minute per model (requests are sized to fit, and Groq
+ * counts the output cap too). `minIntervalMs`: gap between requests (Mistral free tier: 1 req/s).
+ */
+export const PROVIDER_LIMITS: Record<LlmProvider, { tpm: number; minIntervalMs: number }> = {
+  mistral: { tpm: 500_000, minIntervalMs: 1_100 },
+  groq: { tpm: 8_000, minIntervalMs: 0 },
+  anthropic: { tpm: 400_000, minIntervalMs: 0 },
+};
+
+/**
+ * Default: Mistral's free "Experiment" tier (≈500k tokens/min, 1 request/s), which is far
+ * roomier than Groq's 8k tokens/min. Groq and Claude stay available per agent.
+ */
+const mistralAgent: AgentSettings = {
+  provider: "mistral",
+  model: "mistral-medium-latest",
+  effort: "medium",
+  maxOutputTokens: 4000,
+  maxIterations: 12,
+};
+/** Kept as alternatives; switch an agent by pointing it at one of these. */
+export const alternatives = { gptOss120, qwen, gptOss20 };
 
 /** Optional per-agent override; requires ANTHROPIC_API_KEY. */
 export const claude = { provider: "anthropic", model: "claude-opus-5-5" } as const satisfies Pick<
@@ -129,17 +150,17 @@ export const appConfig = {
   ],
 
   agents: {
-    "theme-analyst": gptOss120,
-    "fee-investigator": qwen,
-    "quote-curator": qwen,
-    "pulse-writer": gptOss120,
-    "explainer-writer": qwen,
-    "qa-critic": gptOss120,
-    publisher: { ...gptOss20, effort: "low" },
+    "theme-analyst": mistralAgent,
+    "fee-investigator": mistralAgent,
+    "quote-curator": mistralAgent,
+    "pulse-writer": mistralAgent,
+    "explainer-writer": mistralAgent,
+    "qa-critic": mistralAgent,
+    publisher: mistralAgent,
   } satisfies Record<AgentId, AgentSettings>,
 
   /** Separate Groq model = separate rate-limit bucket from the agents. */
-  classification: { provider: "groq", model: "openai/gpt-oss-20b", effort: "low", maxOutputTokens: 1500 } satisfies ModelSettings,
+  classification: { provider: "mistral", model: "mistral-small-latest", effort: "low", maxOutputTokens: 3000 } satisfies ModelSettings,
 
   limits: {
     runTokenBudget: 1_500_000,

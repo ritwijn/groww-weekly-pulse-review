@@ -1,4 +1,5 @@
 import { APICallError, generateText, Output } from "ai";
+import { PROVIDER_LIMITS } from "@/config/app";
 import type { AgentContext } from "@/lib/agents/types";
 import { ResumeLaterError } from "@/lib/agents/types";
 import { modelKey, providerOptionsFor } from "@/lib/llm/models";
@@ -52,7 +53,11 @@ export async function classifyBatch(
     throw error;
   }
 
-  await ctx.rateStore.update(key, stateFromHeaders(result.response.headers, now()));
+  const minGap = PROVIDER_LIMITS[ctx.settings.provider].minIntervalMs;
+  await ctx.rateStore.update(key, {
+    ...stateFromHeaders(result.response.headers, now()),
+    ...(minGap ? { blockedUntil: new Date(now().getTime() + minGap) } : {}),
+  });
   const inputTokens = result.usage.inputTokens ?? 0;
   const outputTokens = result.usage.outputTokens ?? 0;
   await ctx.recordUsage({

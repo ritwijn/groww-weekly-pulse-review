@@ -20,7 +20,7 @@ config({ path: ".env", quiet: true });
 
 async function main() {
   const db = createDb(process.env.DATABASE_URL!);
-  const keys = { groq: process.env.GROQ_API_KEY, anthropic: process.env.ANTHROPIC_API_KEY };
+  const keys = { mistral: process.env.MISTRAL_API_KEY, groq: process.env.GROQ_API_KEY, anthropic: process.env.ANTHROPIC_API_KEY };
   assertKeysFor([...Object.values(appConfig.agents), appConfig.classification], keys);
 
   const runId = await createRun(db, "manual");
