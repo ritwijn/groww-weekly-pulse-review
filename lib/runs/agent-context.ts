@@ -1,9 +1,9 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { appConfig, type AgentId, type ModelSettings } from "@/config/app";
 import type { AgentCheckpoint, AgentContext, CheckpointStore, TokenBudget } from "@/lib/agents/types";
 import { loadArtifact, saveArtifact } from "@/lib/analysis/run-data";
 import type { Db } from "@/lib/db/client";
-import { llmUsage, runs } from "@/lib/db/schema";
+import { artifacts, llmUsage, runs } from "@/lib/db/schema";
 import { dbEmitter, type EmitFn } from "@/lib/events";
 import { resolveModel, type ProviderKeys } from "@/lib/llm/models";
 import { dbRateStore } from "@/lib/llm/rate-store";
@@ -39,16 +39,16 @@ export interface RunServices {
   deadline?: number;
 }
 
-/** Checkpoints live as artifacts ("checkpoint:<agent>"); clearing saves null. */
+/** Checkpoints live as artifacts ("checkpoint:<agent>"); clearing deletes them. */
 export function dbCheckpointStore(db: Db, runId: string, agentId: string): CheckpointStore {
   const kind = `checkpoint:${agentId}`;
   return {
-    load: () => loadArtifact<AgentCheckpoint | null>(db, runId, kind),
+    load: () => loadArtifact<AgentCheckpoint>(db, runId, kind),
     save: async (c) => {
       await saveArtifact(db, runId, kind, c);
     },
     clear: async () => {
-      if (await loadArtifact(db, runId, kind)) await saveArtifact(db, runId, kind, null);
+      await db.delete(artifacts).where(and(eq(artifacts.runId, runId), eq(artifacts.kind, kind)));
     },
   };
 }
