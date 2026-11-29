@@ -86,6 +86,8 @@ export async function runAgent<O extends z.ZodType>(
     description: `${agent.outputDescription} Call this exactly once, when your work is complete. Your task is not finished until this tool accepts your answer.`,
     inputSchema: agent.output,
     execute: async (value: z.infer<O>) => {
+      const problem = await agent.validateOutput?.(value);
+      if (problem) throw new Error(problem); // surfaces as a tool error; the agent retries
       output = value;
       return { status: "accepted" };
     },

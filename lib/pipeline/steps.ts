@@ -146,6 +146,23 @@ export async function stepFeeInvestigate(s: RunServices): Promise<FeeIssue> {
     output: FeeIssueDraftSchema,
     outputName: "fee_issue",
     outputDescription: "Submit the single most misunderstood fee with evidence.",
+    // Evidence rules are enforced at submit time, so the agent can pick again instead of the run stopping.
+    validateOutput: async (draft) => {
+      const families = Object.keys(appConfig.feeKeywordFamilies);
+      if (!families.includes(draft.family)) return `Unknown family "${draft.family}". Use one of: ${families.join(", ")}.`;
+      const min = appConfig.analysis.minFeeMentions;
+      const mentions = await familyMentions(s.db, s.runId, draft.family);
+      if (mentions.count < min) {
+        const counts = await Promise.all(families.map(async (f) => [f, (await familyMentions(s.db, s.runId, f)).count] as const));
+        const ok = counts.filter(([, n]) => n >= min).map(([f, n]) => `${f} (${n})`);
+        return `"${draft.family}" has only ${mentions.count} mentions; at least ${min} are required. Families that qualify: ${ok.join(", ") || "none"}.`;
+      }
+      const outside = draft.evidence_review_ids.filter((id) => !mentions.handles.has(id));
+      if (outside.length) {
+        return `These evidence reviews don't mention ${draft.family}: ${outside.join(", ")}. Cite reviews returned by keyword_scan or search_reviews for this family.`;
+      }
+      return null;
+    },
   };
   const { output } = await runAgent(agent, { families: Object.keys(appConfig.feeKeywordFamilies) }, agentContext(s, "fee-investigator"));
 

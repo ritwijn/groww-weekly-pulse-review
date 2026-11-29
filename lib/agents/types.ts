@@ -15,6 +15,11 @@ export interface AgentDefinition<O extends z.ZodType = z.ZodType> {
   output: O;
   outputName: string;
   outputDescription: string;
+  /**
+   * Extra checks run when the agent submits (after the schema). Return a message to reject the
+   * submission; the agent sees it as a failed tool call and can try again.
+   */
+  validateOutput?: (output: z.infer<O>) => Promise<string | null>;
 }
 
 export interface UsageRecord {
