@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AdminStatus } from "@/components/admin-status";
-import { NavLinks } from "@/components/nav-links";
+import { NavLinks, StaticNavLinks } from "@/components/nav-links";
 
 export function SiteHeader() {
   return (
@@ -10,7 +10,10 @@ export function SiteHeader() {
         <Link href="/" className="font-heading text-base font-semibold tracking-tight">
           Groww Weekly Pulse
         </Link>
-        <NavLinks />
+        {/* The active-page highlight reads the URL, so it streams in; the plain links render instantly. */}
+        <Suspense fallback={<StaticNavLinks />}>
+          <NavLinks />
+        </Suspense>
         <div className="ml-auto">
           {/* Reads the session cookie, so it streams in behind a boundary. */}
           <Suspense fallback={<span className="text-xs text-muted-foreground">Checking access…</span>}>
