@@ -20,7 +20,7 @@ This is the build plan: what to build, in what order, which files each step touc
 |---|---|---|---|
 | P0 | Accounts, repo and limits verified | (prereq) | n/a |
 | P1 | Skeleton deployed: app, DB, auth, About page | M1 | P0 |
-| P2 | Review collection: fetch, clean, store, cron, CSV in and out | M2 | P1 |
+| P2 | Review collection: fetch, clean, store, cron, seed dataset, CSV downloads | M2 | P1 |
 | P3 | Agent runtime: `runAgent`, event log, tools framework, fake LLM | M3 (part) | P1 |
 | P4 | Agents 1–6 + validators, run end to end up to QA | M3 | P2, P3 |
 | P5 | Orchestration: durable workflow, state machine, Run now | M3/M4 | P4 |
@@ -127,21 +127,22 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 4. **Store**: `lib/collect/store.ts`
    - Upsert with `ON CONFLICT (source, source_review_id) DO NOTHING`. Return inserted count.
    - `collect(runId)` per source → writes a `CollectionReport` artifact `{ perSource: {fetched, inserted, warnings}, dropped: {reason: n}, windowCoverageWeeks }`.
-5. **Seed data**
-   - `data/reviews.seed.csv`: an initial backfill, made by running the fetchers locally once (gives 12 weeks of history on day one). `npm run db:seed` imports it, along with `data/sources.seed.json`.
-6. **CSV import and export**
-   - `app/api/reviews/import/route.ts` (admin): ≤ 5 MB, columns `review_id,date,rating,review_text[,source]`, validated with Zod, same cleaning and PII path, `source = 'csv'`.
-   - `app/api/reviews/export/route.ts`: streams CSV for a `runId` or the current window `[RC-7]`.
-7. **Reviews page**: table with filters (source, rating, theme once available), pagination, export button, admin-only import.
+5. **Seed dataset** (developer-only, command line; never through the app)
+   - `scripts/backfill.ts`: runs the fetchers locally once for ~12 weeks, cleans and PII-scrubs, writes `data/reviews.seed.csv` (committed).
+   - `npm run db:seed`: loads `data/reviews.seed.csv` (rows tagged `dataset = 'seed'`) and `data/sources.seed.json` into the database. Idempotent.
+   - Scheduled collection tags new rows `dataset = 'scraped'`.
+6. **CSV downloads** (public, read-only; **no upload route exists**) `[RC-7]`
+   - `app/api/reviews/export/route.ts` `GET ?set=seed|scraped|window|run&runId=…`: streams CSV (`review_id, source, dataset, date, rating, text`, plus `theme` for `run`). `Content-Disposition: attachment`. Formula-injection safe (prefix cells starting with `= + - @` with `'`).
+7. **Reviews page**: table with filters (source, dataset, rating, theme once available), pagination, and a "Download CSV" menu for the four sets.
 8. **Cron route (temporary)**: `app/api/cron/weekly/route.ts` checks `Authorization: Bearer ${CRON_SECRET}` and calls `collect()` directly. P5 replaces this with "start workflow".
 
 ### Tests
-- Unit: every drop rule; PII patterns (positive and negative cases); CSV parsing errors.
+- Unit: every drop rule; PII patterns (positive and negative cases); CSV writer escaping and formula-injection guard; seed loader idempotency.
 - Integration: fetchers against **recorded fixtures** (no live network in CI); idempotent upsert (running twice inserts 0 the second time).
 - Route: the cron route rejects a missing or wrong secret.
 - Manual: one live fetch locally per store; record counts.
 
-**DoD P2:** production holds ≥ 8 weeks of reviews from both stores; a cron-triggered collect works (trigger it by hand with the secret); CSV round-trip works.
+**DoD P2:** production holds ≥ 8 weeks of reviews from both stores; a cron-triggered collect works (trigger it by hand with the secret); every CSV download works; no upload route exists (route test asserts `POST` to reviews endpoints returns 405).
 
 ---
 
@@ -380,7 +381,7 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 | `drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless` | DB | P1 |
 | `zod` | Schemas and validation | P1 |
 | `google-play-scraper`, `app-store-scraper` | Review fetch | P2 |
-| `papaparse` | CSV | P2 |
+| `papaparse` | CSV reading (seed loader) and writing (downloads) | P2 |
 | `ai`, `@ai-sdk/groq`, `@ai-sdk/anthropic` | Model layer (Groq default, Claude optional) | P3 |
 | `zod-to-json-schema` (only if the Zod version lacks built-in JSON Schema) | Structured outputs | P3 |
 | `workflow` (Vercel Workflow DevKit; confirm the package name in P0) | Orchestration | P5 |
@@ -409,7 +410,7 @@ Check every new dependency's maintenance status and run `npm audit` on it before
 | When | Check | If it fails |
 |---|---|---|
 | End of P0 | Workflow DevKit usable on Hobby | Build `stepMachine.ts` in P5 instead |
-| End of P2 | Both scrapers return data from Vercel's servers (not just locally) | Run collection locally on a schedule and upload the CSV; or rely on seed data + CSV import |
+| End of P2 | Both scrapers return data from Vercel's servers (not just locally) | Rely on the committed seed dataset; refresh it by running `scripts/backfill.ts` locally and redeploying |
 | End of P4 | Golden run fits in one day's Groq free quota, every step ≤ 240 s, and outputs pass the checks | Lower `maxReviewsToClassify`, tune batch size and pacing; switch a struggling agent to Claude once a key is added |
 | End of P5 | Cron-triggered run completes on production | Debug with Vercel function logs; fall back to Run now for the demo |
 | End of P7 | No MCP call without approval (test + manual) | Blocker: do not share the link until fixed |

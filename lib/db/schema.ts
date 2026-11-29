@@ -17,7 +17,10 @@ import {
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
-export const reviewSource = pgEnum("review_source", ["play_store", "app_store", "csv"]);
+export const reviewSource = pgEnum("review_source", ["play_store", "app_store"]);
+
+/** `seed`: initial dataset loaded by the developer; `scraped`: added by scheduled collection. */
+export const reviewDataset = pgEnum("review_dataset", ["seed", "scraped"]);
 
 export const runTrigger = pgEnum("run_trigger", ["cron", "manual"]);
 
@@ -54,6 +57,7 @@ export const reviews = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     source: reviewSource("source").notNull(),
     sourceReviewId: text("source_review_id").notNull(),
+    dataset: reviewDataset("dataset").notNull().default("scraped"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull(),
     rating: smallint("rating").notNull(),
     textScrubbed: text("text_scrubbed").notNull(),

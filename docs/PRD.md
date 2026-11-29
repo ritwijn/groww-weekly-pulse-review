@@ -38,7 +38,7 @@ The workflow simulates a real Product + Support loop:
 
 | Brief says | This project does |
 |---|---|
-| "1 public reviews CSV (last 8–12 weeks)" | Reviews are **fetched automatically every week** and stored. Each run analyzes the rolling last 8–12 weeks, and a **CSV export** of the analyzed reviews is produced as the deliverable. A CSV can also be uploaded by hand as an alternative input. |
+| "1 public reviews CSV (last 8–12 weeks)" | Reviews are **fetched automatically every week** and stored. Each run analyzes the rolling last 8–12 weeks, and the reviews are **downloadable as CSV**: the initial seed dataset, all scraped reviews, and the exact set each run analyzed. **Nobody can upload a CSV** through the app. |
 | "Show a user approval step before taking any action" | A **web approval page** with Approve / Edit / Reject for each action, protected by an admin passcode. |
 | "Append to Notes/Doc" | An MCP tool call `append_to_doc` to the app's own **MCP server**, which appends to an in-app **Pulse Log** (a simulated doc). It can later be pointed at Google Docs. |
 | "Create Email Draft (No auto-send)" | An MCP tool call `create_email_draft`, which saves a draft to an in-app **Email Drafts** page, clearly marked "Draft, not sent". There is **no send capability anywhere** in the system. |
@@ -147,8 +147,8 @@ The workflow simulates a real Product + Support loop:
 | RC-3 | Fetch recent public Groww reviews from **both the Google Play Store and the Apple App Store**. Each source can be turned off in config, and a failure in one source doesn't block the other. |
 | RC-4 | Store reviews in the database, **deduplicated** by `(source, source_review_id)`. Fetching is incremental: only reviews newer than the last stored one are added. |
 | RC-5 | Each run analyzes the rolling window of **the last 8–12 weeks** (default 12) of stored reviews. If coverage is < 8 weeks, warn and continue. |
-| RC-6 | The admin can upload a CSV by hand (`review_id, date, rating, review_text[, source]`) as an alternative or a seed. |
-| RC-7 | Each run exports the analyzed reviews as a **CSV download** (deliverable D5). |
+| RC-6 | The database is seeded once, by the developer from the command line, with an **initial dataset** (a PII-scrubbed backfill of ~12 weeks from both stores). **There is no CSV upload in the app**, for admins or anyone else. |
+| RC-7 | Anyone can **view and download as CSV**: (a) the initial seed dataset, (b) all scraped reviews, (c) the reviews in the current analysis window, and (d) the exact reviews a given run analyzed, with their theme assignments (deliverable D5). |
 | RC-8 | If fetching fails (store change, rate limit), the run continues with the reviews already stored and records a warning. |
 
 ### 7.2 Review Cleaning
@@ -243,7 +243,7 @@ Last checked: {date}
 | AP-2 | The approval page shows the weekly pulse, the fee explainer, and the **exact MCP tool-call payloads** (`append_to_doc` arguments; `create_email_draft` arguments). |
 | AP-3 | Options for each action: **Approve**, **Edit** (edit, re-validate, re-preview), **Reject** (no action; logged). |
 | AP-4 | Doc and email are approved **separately**. |
-| AP-5 | Approve, Edit, Reject, Run now and CSV upload require the **admin passcode**. Mentors without it see a read-only view with the buttons disabled and a note explaining why. |
+| AP-5 | Approve, Edit, Reject and Run now require the **admin passcode**. Mentors without it see a read-only view with the buttons disabled and a note explaining why. |
 | AP-6 | Each decision is logged with timestamp, decision and payload hash, and shown in the run's audit trail. |
 | AP-7 | A run waiting for approval stays waiting indefinitely; no timeout auto-approves anything. |
 
@@ -268,7 +268,7 @@ Last checked: {date}
 | `/runs/[id]/approve` | Approval page (§7.7) | Public view; actions admin only |
 | `/pulse-log` | The appended doc entries (simulated doc) | Public |
 | `/drafts` | Email drafts ("Draft, not sent") | Public |
-| `/reviews` | Browse stored reviews, filter by theme or rating; CSV export; CSV upload | Public (upload: admin) |
+| `/reviews` | Browse stored reviews, filter by source, rating, theme or dataset (seed vs. scraped); CSV downloads (RC-7) | Public |
 | `/about` | How it works: architecture diagram, agents, where approval happens, the identified fee issue, sources | Public |
 
 ## 8. Non-Functional Requirements
@@ -371,7 +371,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | D2 | Weekly product pulse (MD) | Dashboard + download; committed copy in `deliverables/` |
 | D3 | Notes/Doc snippet showing the appended entry | `/pulse-log` + screenshot |
 | D4 | Email draft text / screenshot | `/drafts` + screenshot |
-| D5 | Reviews CSV sample | `/reviews` export; committed copy in `deliverables/` |
+| D5 | Reviews CSV sample | `/reviews` downloads (seed dataset + scraped + per run); committed copy in `deliverables/` |
 | D6 | Source list (4–6 URLs) | Run page + README |
 | D7 | README: how to run, **where MCP approval happens**, **what fee issue was identified** | `README.md` |
 
@@ -402,7 +402,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Review scrapers break or are rate-limited | No fresh data | Continue on stored reviews; CSV upload fallback; seed data committed |
+| Review scrapers break or are rate-limited | No fresh data | Continue on stored reviews and the committed seed dataset; developer can re-run the backfill script locally |
 | App-store terms of service | Compliance | Public reviews only, low volume, weekly, for education and prototyping; no redistribution beyond the sample |
 | LLM invents quotes or numbers | Loss of credibility | Verbatim check in code; counts in code; QA Critic + validators |
 | Fee explainer has outdated amounts | Misinforms | Official sources fetched at run time; "Last checked"; manual check at approval |
@@ -417,7 +417,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 ## 17. Assumptions
 
 - The product is **Groww** (carried over from Milestone 4).
-- Public reviews can be fetched weekly, or seeded by CSV if not.
+- Public reviews can be fetched weekly; the seed dataset covers the first run and any scraper outage.
 - The app runs on Vercel with a Postgres database and a Groq API key configured (an Anthropic key is optional).
 - Groq's free-tier limits are enough for one weekly run plus a couple of manual runs per day.
 - Simulated doc and email targets behind a real MCP server and real MCP calls meet the brief (§2.1).
@@ -441,7 +441,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | # | Milestone | Exit criteria |
 |---|---|---|
 | M1 | Skeleton deployed | Next.js app on Vercel, DB connected, admin passcode, `/about` page live |
-| M2 | Collection | Weekly cron + Run now; reviews fetched, deduped, PII-scrubbed; CSV import/export |
+| M2 | Collection | Weekly cron + Run now; reviews fetched, deduped, PII-scrubbed; seed dataset loaded; CSV downloads |
 | M3 | Agents | All agents produce valid structured outputs; validators pass on sample data |
 | M4 | Live workflow view | Graph + timeline update live; replay of past runs |
 | M5 | Approval + MCP | Approval page; MCP server + client; Pulse Log and Drafts pages; tool-call log |

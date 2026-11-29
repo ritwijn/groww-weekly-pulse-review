@@ -227,8 +227,8 @@ Ranking (code): `score = share × (1 + neg_share) × recency_weight`, top 3 `[RI
 ## 7. Data Model (Postgres, Drizzle)
 
 ```
-reviews            id, source(play|app|csv), source_review_id, date, rating, text_scrubbed,
-                   app_version, fetched_at                     UNIQUE(source, source_review_id)
+reviews            id, source(play_store|app_store), source_review_id, dataset(seed|scraped), date, rating,
+                   text_scrubbed, app_version, fetched_at                     UNIQUE(source, source_review_id)
 runs               id, trigger(cron|manual), state, window_start, window_end, review_count,
                    started_at, finished_at, cost_usd, error   (partial unique: one active run)
 run_reviews        run_id, review_id, theme_id                 (classification snapshot)
@@ -269,7 +269,6 @@ Event payloads hold scrubbed review snippets only, never secrets. Large tool res
 |---|---|---|
 | Weekly | `vercel.json` cron → `GET /api/cron/weekly` (default `30 3 * * 1` = Monday 09:00 IST) | Vercel sends `Authorization: Bearer ${CRON_SECRET}`; the route checks it |
 | Run now | `POST /api/runs` from the dashboard | Admin session; rate limit (max 5 manual runs/day) |
-| CSV upload | `POST /api/reviews/import` | Admin session; size limit; schema validation |
 | Approve / reject / edit | `POST /api/proposals/[id]/decision` | Admin session; CSRF-protected |
 
 Both the cron and Run now start the same workflow.
@@ -289,7 +288,7 @@ Both the cron and Run now start the same workflow.
 | Brute-forcing the passcode | Rate limit on the login route; constant-time comparison |
 | Dependency risk | Small dependency set; lockfile committed; `npm audit` in CI |
 
-Applicable OWASP ASVS 5.0 areas (per `code-quality.md`): authentication (passcode session), session management, access control (admin-only mutations), input validation (CSV, API bodies), and output encoding (Markdown rendered with sanitization). IDs and evidence get recorded in the README's security section at M6.
+Applicable OWASP ASVS 5.0 areas (per `code-quality.md`): authentication (passcode session), session management, access control (admin-only mutations), input validation (API bodies, scraped review data), and output encoding (Markdown rendered with sanitization). IDs and evidence get recorded in the README's security section at M6.
 
 ## 11. Platform Limits & Budget
 
@@ -331,14 +330,13 @@ groww-weekly-pulse-review/
 │   ├── runs/[id]/approve/page.tsx  # approval page
 │   ├── pulse-log/page.tsx          # MCP-backed doc
 │   ├── drafts/page.tsx             # MCP-backed email drafts
-│   ├── reviews/page.tsx            # browse / import / export
+│   ├── reviews/page.tsx            # browse + CSV downloads (no upload)
 │   ├── about/page.tsx              # how it works
 │   └── api/
 │       ├── cron/weekly/route.ts
 │       ├── runs/route.ts                    # POST run now
 │       ├── runs/[id]/events/route.ts        # polling
 │       ├── proposals/[id]/decision/route.ts # approve / reject / edit
-│       ├── reviews/import/route.ts
 │       ├── reviews/export/route.ts
 │       ├── auth/route.ts                    # passcode login/logout
 │       └── mcp/route.ts                     # MCP server
@@ -356,6 +354,7 @@ groww-weekly-pulse-review/
 ├── components/                     # WorkflowGraph, Timeline, AgentCard, ApprovalPanel, ...
 ├── prompts/                        # agent system prompts
 ├── data/sources.seed.json          # curated source library
+├── data/reviews.seed.csv           # initial dataset (PII-scrubbed), loaded by `npm run db:seed`; also downloadable
 ├── deliverables/                   # committed copies: pulse.md, reviews_sample.csv, screenshots
 ├── tests/                          # unit, integration, e2e
 └── docs/
@@ -376,7 +375,7 @@ groww-weekly-pulse-review/
 | Workflow | State transitions, parallel branches, QA revision loop, `NEEDS_ATTENTION` paths, approval pause and resume | Workflow test harness or the DB step-machine fallback with fakes |
 | Approval + MCP | Reject → no MCP call; hash mismatch → refused; duplicate week → confirmation; `tools/list` returns exactly 2 tools; no send path | Integration tests against `/api/mcp` with a test token |
 | Auth | Every mutating route rejects calls without an admin session; cron route rejects calls without the secret | Route tests |
-| E2E | Seed CSV → Run now → watch states → approve both → Pulse Log + Draft exist | Playwright against a preview deploy, using the fake LLM, plus one real-LLM smoke run before sharing |
+| E2E | Seed dataset → Run now → watch states → approve both → Pulse Log + Draft exist | Playwright against a preview deploy, using the fake LLM, plus one real-LLM smoke run before sharing |
 | Accessibility | Keyboard navigation, labels, status text | Playwright + axe |
 
 Tests control time, randomness and remote responses so they are deterministic `[code-quality: Testing]`.

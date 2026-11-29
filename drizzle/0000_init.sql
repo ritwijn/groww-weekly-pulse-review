@@ -1,7 +1,8 @@
 CREATE TYPE "public"."approval_decision" AS ENUM('approved', 'rejected');--> statement-breakpoint
 CREATE TYPE "public"."proposal_action" AS ENUM('doc', 'email');--> statement-breakpoint
 CREATE TYPE "public"."proposal_status" AS ENUM('pending', 'approved', 'rejected', 'superseded', 'executed', 'failed');--> statement-breakpoint
-CREATE TYPE "public"."review_source" AS ENUM('play_store', 'app_store', 'csv');--> statement-breakpoint
+CREATE TYPE "public"."review_dataset" AS ENUM('seed', 'scraped');--> statement-breakpoint
+CREATE TYPE "public"."review_source" AS ENUM('play_store', 'app_store');--> statement-breakpoint
 CREATE TYPE "public"."run_state" AS ENUM('QUEUED', 'COLLECTING', 'ANALYZING', 'WRITING', 'REVIEWING', 'PUBLISHING', 'AWAITING_APPROVAL', 'NEEDS_ATTENTION', 'COMPLETED', 'FAILED');--> statement-breakpoint
 CREATE TYPE "public"."run_trigger" AS ENUM('cron', 'manual');--> statement-breakpoint
 CREATE TABLE "agent_events" (
@@ -99,6 +100,7 @@ CREATE TABLE "reviews" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"source" "review_source" NOT NULL,
 	"source_review_id" text NOT NULL,
+	"dataset" "review_dataset" DEFAULT 'scraped' NOT NULL,
 	"reviewed_at" timestamp with time zone NOT NULL,
 	"rating" smallint NOT NULL,
 	"text_scrubbed" text NOT NULL,

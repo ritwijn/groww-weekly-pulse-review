@@ -78,7 +78,7 @@ export function AdminControl({ isAdmin }: { isAdmin: boolean }) {
             <DialogHeader>
               <DialogTitle>Admin login</DialogTitle>
               <DialogDescription>
-                Admins can start runs, upload reviews, and approve MCP actions. Everyone else can view
+                Admins can start runs and approve MCP actions. Everyone else can view
                 everything.
               </DialogDescription>
             </DialogHeader>

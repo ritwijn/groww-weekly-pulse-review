@@ -1,5 +1,5 @@
 {
-  "id": "7d576c07-7f44-401c-ab68-7b018a723025",
+  "id": "be68be77-6f71-43c2-8e91-d0b601246997",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -813,6 +813,14 @@
           "primaryKey": false,
           "notNull": true
         },
+        "dataset": {
+          "name": "dataset",
+          "type": "review_dataset",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scraped'"
+        },
         "reviewed_at": {
           "name": "reviewed_at",
           "type": "timestamp with time zone",
@@ -1193,13 +1201,20 @@
         "failed"
       ]
     },
+    "public.review_dataset": {
+      "name": "review_dataset",
+      "schema": "public",
+      "values": [
+        "seed",
+        "scraped"
+      ]
+    },
     "public.review_source": {
       "name": "review_source",
       "schema": "public",
       "values": [
         "play_store",
-        "app_store",
-        "csv"
+        "app_store"
       ]
     },
     "public.run_state": {
