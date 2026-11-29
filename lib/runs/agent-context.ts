@@ -1,0 +1,65 @@
+import { eq, sql } from "drizzle-orm";
+import { appConfig, type AgentId, type ModelSettings } from "@/config/app";
+import type { AgentContext, TokenBudget } from "@/lib/agents/types";
+import type { Db } from "@/lib/db/client";
+import { llmUsage, runs } from "@/lib/db/schema";
+import { dbEmitter, type EmitFn } from "@/lib/events";
+import { resolveModel, type ProviderKeys } from "@/lib/llm/models";
+import { dbRateStore } from "@/lib/llm/rate-store";
+
+/** Writes one usage row and adds its cost to the run total. */
+export function dbUsageRecorder(db: Db, runId: string): AgentContext["recordUsage"] {
+  return async (u) => {
+    await db.insert(llmUsage).values({
+      runId,
+      agentId: u.agentId,
+      model: u.model,
+      inputTokens: u.inputTokens,
+      outputTokens: u.outputTokens,
+      cacheReadTokens: u.cacheReadTokens,
+      costUsd: u.costUsd.toFixed(6),
+    });
+    if (u.costUsd > 0) {
+      await db
+        .update(runs)
+        .set({ costUsd: sql`${runs.costUsd} + ${u.costUsd.toFixed(6)}` })
+        .where(eq(runs.id, runId));
+    }
+  };
+}
+
+export interface RunServices {
+  db: Db;
+  runId: string;
+  keys: ProviderKeys;
+  emit: EmitFn;
+  budget: TokenBudget;
+}
+
+export function runServices(db: Db, runId: string, keys: ProviderKeys, budgetUsed = 0): RunServices {
+  return {
+    db,
+    runId,
+    keys,
+    emit: dbEmitter(db, runId),
+    budget: { limit: appConfig.limits.runTokenBudget, used: budgetUsed },
+  };
+}
+
+/** Builds the production context for one agent from config/app.ts. */
+export function agentContext(services: RunServices, agentId: AgentId): AgentContext {
+  const settings = appConfig.agents[agentId];
+  return contextFor(services, settings);
+}
+
+export function contextFor(services: RunServices, settings: ModelSettings & { maxIterations?: number }): AgentContext {
+  return {
+    runId: services.runId,
+    settings: { ...settings, maxIterations: settings.maxIterations ?? 15 },
+    model: resolveModel(settings, services.keys),
+    emit: services.emit,
+    recordUsage: dbUsageRecorder(services.db, services.runId),
+    rateStore: dbRateStore(services.db),
+    budget: services.budget,
+  };
+}

@@ -1,0 +1,75 @@
+import type { LanguageModel } from "ai";
+import type { z } from "zod";
+import type { AgentId, ModelSettings } from "@/config/app";
+import type { EmitFn } from "@/lib/events";
+import type { RateStore } from "@/lib/llm/rate-store";
+import type { AgentTool } from "@/lib/tools/define-tool";
+
+export interface AgentDefinition<O extends z.ZodType = z.ZodType> {
+  id: AgentId;
+  name: string;
+  /** Versioned system prompt (front-matter `version`), loaded from prompts/<id>.md. */
+  system: { text: string; version: string };
+  tools: AgentTool[];
+  /** Final output schema; becomes the agent's `submit_<name>` tool. */
+  output: O;
+  outputName: string;
+  outputDescription: string;
+}
+
+export interface UsageRecord {
+  agentId: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  costUsd: number;
+}
+
+export interface TokenBudget {
+  limit: number;
+  used: number;
+}
+
+/** Everything an agent run needs from its surroundings; DB-backed in production, in-memory in tests. */
+export interface AgentContext {
+  runId: string;
+  settings: ModelSettings & { maxIterations: number };
+  model: LanguageModel;
+  emit: EmitFn;
+  recordUsage: (usage: UsageRecord) => Promise<void>;
+  rateStore: RateStore;
+  budget: TokenBudget;
+  /** Waits longer than this end the step with a ResumeLaterError instead of sleeping in place. */
+  maxInlineWaitMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => Date;
+}
+
+export interface AgentResult<T> {
+  output: T;
+  usage: { inputTokens: number; outputTokens: number };
+  steps: number;
+  durationMs: number;
+}
+
+/** The provider asked us to wait longer than a step should; the workflow should sleep and retry. */
+export class ResumeLaterError extends Error {
+  constructor(
+    public readonly waitMs: number,
+    public readonly model: string,
+  ) {
+    super(`Rate limit for ${model}: resume in ${Math.ceil(waitMs / 1000)} s`);
+    this.name = "ResumeLaterError";
+  }
+}
+
+export class AgentFailedError extends Error {
+  constructor(
+    public readonly agentId: string,
+    reason: string,
+  ) {
+    super(`${agentId} failed: ${reason}`);
+    this.name = "AgentFailedError";
+  }
+}

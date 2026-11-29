@@ -259,3 +259,18 @@ export const rateLimits = pgTable("rate_limits", {
   count: integer("count").notNull().default(0),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Last-seen rate-limit state per LLM model, from provider response headers (and 429s).
+ * Shared across serverless instances so parallel agents pace themselves together.
+ */
+export const llmRateState = pgTable("llm_rate_state", {
+  model: text("model").primaryKey(),
+  remainingTokens: integer("remaining_tokens"),
+  tokensResetAt: timestamp("tokens_reset_at", { withTimezone: true }),
+  remainingRequests: integer("remaining_requests"),
+  requestsResetAt: timestamp("requests_reset_at", { withTimezone: true }),
+  /** Set from a 429 `retry-after`: no calls to this model before this time. */
+  blockedUntil: timestamp("blocked_until", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
