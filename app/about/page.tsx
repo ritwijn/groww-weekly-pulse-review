@@ -1,4 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { loadArtifact } from "@/lib/analysis/run-data";
+import { db } from "@/lib/db";
+import { formatNumber } from "@/lib/format";
+import { latestCompletedRunWithOutputs } from "@/lib/queries/runs";
+import type { Insights } from "@/lib/schemas";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -112,10 +120,43 @@ export default function AboutPage() {
         <h2 id="fee" className="mb-3 font-heading text-lg font-semibold">
           Identified fee issue
         </h2>
-        <p className="text-sm text-muted-foreground">
-          Filled in after the first completed run, with the evidence count and official sources.
-        </p>
+        <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+          <LatestFeeIssue />
+        </Suspense>
       </section>
     </>
+  );
+}
+
+async function LatestFeeIssue() {
+  await connection();
+  const latest = await latestCompletedRunWithOutputs();
+  if (!latest) {
+    return <p className="text-sm text-muted-foreground">Filled in after the first completed run, with the evidence count and official sources.</p>;
+  }
+  const insights = await loadArtifact<Insights>(db(), latest.run.id, "insights");
+  const fee = insights?.fee_issue;
+  if (!fee) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      <p>
+        <span className="font-medium">{fee.fee_name}</span>, mentioned in {formatNumber(fee.mention_count)} reviews in the last 12 weeks.
+      </p>
+      <p className="text-muted-foreground">{fee.confusion_summary}</p>
+      <p>
+        Official sources:{" "}
+        {latest.explainer.explainer.source_urls.map((u, i) => (
+          <span key={u}>
+            {i > 0 && " · "}
+            <a className="underline underline-offset-4" href={u} target="_blank" rel="noopener noreferrer">
+              {u}
+            </a>
+          </span>
+        ))}
+      </p>
+      <Link className="underline underline-offset-4" href={`/runs/${latest.run.id}`}>
+        See the run that found it
+      </Link>
+    </div>
   );
 }
