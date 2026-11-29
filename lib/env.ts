@@ -7,6 +7,9 @@ const ServerEnvSchema = z.object({
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   CRON_SECRET: z.string().min(16),
   MCP_INTERNAL_TOKEN: z.string().min(32),
+  /** Required once agents run (Phase P3). */
+  GROQ_API_KEY: z.string().min(1).optional(),
+  /** Optional: only needed if an agent is configured to use Claude. */
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   APP_BASE_URL: z.string().url().optional(),
 });

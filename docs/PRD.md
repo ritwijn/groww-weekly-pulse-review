@@ -4,7 +4,7 @@
 |---|---|
 | Product | Groww (investing & trading app) |
 | Project | Agentic AI workflow, deployed as a live web app: Review Collection → Review Intelligence → Weekly Product Pulse → Fee Explainer → approval-gated MCP actions |
-| Status | Draft v2 (live app + weekly schedule + visible agentic workflow) |
+| Status | Draft v3 (live app + weekly schedule + visible agentic workflow; Groq by default) |
 | Last updated | 2026-11-29 |
 | Source | [`docs/problemstatement.txt`](problemstatement.txt) |
 | Architecture | [`docs/architecture.md`](architecture.md) |
@@ -279,8 +279,8 @@ Last checked: {date}
 | **Determinism** | Structured outputs with schemas for every agent; prompts versioned in the repo; the same stored reviews give the same counts. |
 | **Length control** | Hard checks: pulse ≤ 250 words, explainer ≤ 6 bullets, exactly 3 quotes, exactly 2 links, ≤ 5 themes. |
 | **Safety** | No send capability anywhere. MCP only after approval. PII scrubbed. Admin actions passcode-protected. |
-| **Performance** | A full run finishes in < 10 minutes. The dashboard loads in < 2 s. The live view updates within 2 s. |
-| **Cost** | Target < $2 in LLM spend per run (shown on the run page). Manual runs rate-limited (e.g. max 5 per day). |
+| **Performance** | A full run finishes in < 45 minutes on Groq's free tier (rate limits pace the calls; with paid limits or Claude, < 10 minutes). The dashboard loads in < 2 s. The live view updates within 2 s. |
+| **Cost** | **$0 LLM spend**: Groq free tier by default. Token use shown per run (and cost, if an agent is switched to Claude). Manual runs capped at 2 per day to stay within free daily limits. |
 | **Availability** | The public URL works at review time. Past runs stay viewable even if a new run fails. |
 | **Observability** | Every agent event, tool call, LLM usage figure and MCP call is stored per run and visible in the UI. |
 | **Secrets** | API keys, admin passcode, cron secret and MCP token live in Vercel environment variables. Never committed or sent to the browser. |
@@ -348,7 +348,7 @@ Run by code (and used by the QA Critic agent) before approval. Any failure block
 
 ## 11. Sources (Deliverable: 4–6 URLs)
 
-A curated **source library** (seeded in the repo) holds official pages for the likely fee topics (DP charges, exit load, brokerage, AMC, STT, stamp duty), each with URL, title, publisher and key facts. During a run, the Explainer Writer may also fetch allow-listed official pages to confirm current figures. The run page lists every source used. The README lists the 4–6 URLs behind the identified fee issue.
+A curated **source library** (seeded in the repo) holds official pages for the likely fee topics (DP charges, exit load, brokerage, AMC, STT, stamp duty), each with URL, title, publisher and key facts. During a run, the Explainer Writer may also fetch allow-listed official pages (with the app's own fetch tool, restricted to official domains) to confirm current figures. The run page lists every source used. The README lists the 4–6 URLs behind the identified fee issue.
 
 ## 12. Tech Stack (summary; details in architecture.md)
 
@@ -357,7 +357,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | App framework | Next.js (App Router) + TypeScript, deployed on Vercel |
 | Scheduling | Vercel Cron Jobs (weekly) + admin "Run now" |
 | Durable orchestration | Vercel Workflow (durable steps with a human-approval pause) |
-| Agents | Anthropic TypeScript SDK; Claude Opus 5.5; tool runner + structured outputs |
+| Agents | Vercel AI SDK with **Groq** (free tier; `openai/gpt-oss-120b` for agents, `openai/gpt-oss-20b` for classification). **Claude** available per agent by config once an Anthropic key is added. |
 | MCP | Official MCP TypeScript SDK: in-app MCP server (Streamable HTTP) + MCP client |
 | Database | Postgres (Neon via Vercel Marketplace) + Drizzle ORM |
 | Review fetching | `google-play-scraper`, `app-store-scraper` (npm) |
@@ -408,7 +408,9 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | Fee explainer has outdated amounts | Misinforms | Official sources fetched at run time; "Last checked"; manual check at approval |
 | No clear fee confusion in the week's data | Step 3 can't be grounded | Run stops before approval with a clear status; never makes up a fee |
 | A run exceeds serverless time limits | Run fails mid-way | Durable workflow steps, each well under the limit; resumable |
-| A public URL invites abuse (expensive runs) | Cost | Admin passcode for Run now; daily cap on runs; spend shown per run |
+| A public URL invites abuse (runs that burn the free quota) | Daily limits exhausted | Admin passcode for Run now; 2 manual runs per day; token use shown per run |
+| Groq free-tier rate limits | Slow or interrupted runs | Token-aware pacing; separate models for agents and classification; classification capped at 1,500 reviews (sampled beyond that, labeled as estimates); durable steps resume after waits |
+| Open models are weaker at long tool loops and strict rules | More QA revisions or NEEDS_ATTENTION runs | Code validators + QA Critic; switch a struggling agent to Claude by config |
 | Prompt injection inside reviews | Bad actions | Agents have no side-effect tools; MCP runs only from approved payloads; reviews treated as data |
 | Accidental email send | Comms incident | No send tool exists; drafts stored in-app only |
 
@@ -416,7 +418,8 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 
 - The product is **Groww** (carried over from Milestone 4).
 - Public reviews can be fetched weekly, or seeded by CSV if not.
-- The app runs on Vercel with a Postgres database and an Anthropic API key configured.
+- The app runs on Vercel with a Postgres database and a Groq API key configured (an Anthropic key is optional).
+- Groq's free-tier limits are enough for one weekly run plus a couple of manual runs per day.
 - Simulated doc and email targets behind a real MCP server and real MCP calls meet the brief (§2.1).
 
 ## 18. Decisions & Open Questions
@@ -426,8 +429,9 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 2. Approval UI: **web page** in the app (no Streamlit, no CLI).
 3. Email: in-app **drafts only**, sent to placeholder team aliases; no sending.
 4. Stack: **Next.js + TypeScript on Vercel (Hobby plan)**.
-5. Review sources: **both Play Store and App Store**.
-6. Schedule: **Monday 09:00 IST** (on Hobby, Vercel cron may fire at any point within that hour).
+5. LLM: **Groq free tier only for now**; Claude can be enabled per agent later by adding an Anthropic key.
+6. Review sources: **both Play Store and App Store**.
+7. Schedule: **Monday 09:00 IST** (on Hobby, Vercel cron may fire at any point within that hour).
 
 **Open**
 1. Week-over-week deltas on the dashboard once several runs exist (v2)?

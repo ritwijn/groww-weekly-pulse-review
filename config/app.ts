@@ -12,19 +12,37 @@ export type AgentId =
   | "qa-critic"
   | "publisher";
 
-export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+export type LlmProvider = "groq" | "anthropic";
 
-export interface AgentSettings {
+/** Mapped per provider: Groq gpt-oss `reasoning_effort`, Claude `effort`. */
+export type Effort = "low" | "medium" | "high";
+
+export interface ModelSettings {
+  provider: LlmProvider;
   model: string;
   effort: Effort;
+}
+
+export interface AgentSettings extends ModelSettings {
   maxIterations: number;
 }
 
-const defaultAgent: AgentSettings = {
-  model: "claude-opus-5-5",
+/**
+ * Groq free tier by default. To move one agent to Claude once ANTHROPIC_API_KEY
+ * is set, change its entry below, e.g. `{ ...claude, effort: "high", maxIterations: 15 }`.
+ */
+const groqAgent: AgentSettings = {
+  provider: "groq",
+  model: "openai/gpt-oss-120b",
   effort: "high",
   maxIterations: 15,
 };
+
+/** Optional per-agent override; requires ANTHROPIC_API_KEY. */
+export const claude = { provider: "anthropic", model: "claude-opus-5-5" } as const satisfies Pick<
+  ModelSettings,
+  "provider" | "model"
+>;
 
 export const appConfig = {
   appName: "Groww Weekly Pulse",
@@ -50,6 +68,8 @@ export const appConfig = {
     maxQuoteWords: 40,
     minFeeMentions: 5,
     classifyBatchSize: 100,
+    /** Free-tier budget: classify at most this many reviews per run (stratified sample beyond it). */
+    maxReviewsToClassify: 1500,
     otherBucketMaxShare: 0.15,
   },
 
@@ -93,21 +113,21 @@ export const appConfig = {
   ],
 
   agents: {
-    "theme-analyst": defaultAgent,
-    "fee-investigator": defaultAgent,
-    "quote-curator": { ...defaultAgent, effort: "medium" },
-    "pulse-writer": defaultAgent,
-    "explainer-writer": defaultAgent,
-    "qa-critic": defaultAgent,
-    publisher: { ...defaultAgent, effort: "medium" },
+    "theme-analyst": groqAgent,
+    "fee-investigator": groqAgent,
+    "quote-curator": { ...groqAgent, effort: "medium" },
+    "pulse-writer": groqAgent,
+    "explainer-writer": groqAgent,
+    "qa-critic": groqAgent,
+    publisher: { ...groqAgent, effort: "medium" },
   } satisfies Record<AgentId, AgentSettings>,
 
-  classification: { model: "claude-opus-5-5", effort: "medium" as Effort },
+  /** Separate Groq model = separate rate-limit bucket from the agents. */
+  classification: { provider: "groq", model: "openai/gpt-oss-20b", effort: "low" } satisfies ModelSettings,
 
   limits: {
     runTokenBudget: 1_500_000,
-    manualRunsPerDay: 5,
-    runCostAlertUsd: 2,
+    manualRunsPerDay: 2,
     /** Keep every workflow step under the Vercel Hobby 300 s function limit. */
     stepBudgetSeconds: 240,
     loginAttemptsPerWindow: 5,
