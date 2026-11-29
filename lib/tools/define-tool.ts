@@ -16,6 +16,10 @@ export interface AgentTool<I = unknown, O = unknown> {
   tool: Tool<I, O>;
 }
 
+/** Any tool, whatever its input/output types (tool lists mix different tools). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type AnyAgentTool = AgentTool<any, any>;
+
 export function defineTool<S extends z.ZodType, O>(def: {
   name: string;
   kind: Exclude<ToolKind, "submit">;

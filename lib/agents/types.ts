@@ -3,14 +3,14 @@ import type { z } from "zod";
 import type { AgentId, ModelSettings } from "@/config/app";
 import type { EmitFn } from "@/lib/events";
 import type { RateStore } from "@/lib/llm/rate-store";
-import type { AgentTool } from "@/lib/tools/define-tool";
+import type { AnyAgentTool } from "@/lib/tools/define-tool";
 
 export interface AgentDefinition<O extends z.ZodType = z.ZodType> {
   id: AgentId;
   name: string;
   /** Versioned system prompt (front-matter `version`), loaded from prompts/<id>.md. */
   system: { text: string; version: string };
-  tools: AgentTool[];
+  tools: AnyAgentTool[];
   /** Final output schema; becomes the agent's `submit_<name>` tool. */
   output: O;
   outputName: string;
