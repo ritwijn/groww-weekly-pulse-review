@@ -256,12 +256,19 @@ TypeScript types are generated from the Zod schemas in `lib/schemas.ts`. One sch
 | Agent graph (React Flow) | Static graph definition + latest `agent_events` per agent | Node badge: idle / running / waiting / done / failed (text + color). Agents vs. tool steps styled differently `[AG-8]`. Edges light up on handoff. |
 | Timeline | `agent_events` ordered by `seq` | Thinking summaries, tool calls (expandable input/output JSON, truncated with "show more"), outputs, QA revisions |
 | Agent card | `llm_usage` + events | Model, tokens, duration, cost `[AG-7]` |
-| Approval banner | `run.state = AWAITING_APPROVAL` | Link to the approval page |
+| Approval banner | `run.state = AWAITING_APPROVAL` | Plain status line (§8.1) + link to the approval page |
 | MCP log | `mcp_calls` | Request/response pairs |
 
 **Live updates:** the page polls `GET /api/runs/[id]/events?after=<seq>` every 1.5 s while the run is active (cheap and serverless-friendly; avoids long-lived connections). Polling stops at a terminal or waiting state. **Replay** `[AG-6]` reuses the same component and steps through stored events with a speed control.
 
 Event payloads hold scrubbed review snippets only, never secrets. Large tool results are stored truncated, with a hash.
+
+### 8.1 Status language & summary line `[UX-1..3, AP-8]`
+
+- **One mapping, used everywhere:** `lib/ui/status.ts` exports `describeRun(run, proposals) → { headline, detail }`. It turns the run state plus each proposal's status into a plain sentence (PRD UX-2). The dashboard, run header, runs table and approval banner all use it, so wording never drifts. The raw state is kept in a tooltip.
+- **Data summary line:** `lib/queries/summary.ts` runs one query for total reviews, counts per source, the current window's dates, and the latest collection time. It's rendered on the dashboard behind a `<Suspense>` boundary (database read at request time).
+- **Confirmation sentences:** `lib/ui/confirm.ts` exports `docConfirmation(payload)` and `emailConfirmation(payload)`. They build the AP-8 sentence from the **same proposal payload** that gets hashed and sent to MCP, so the words can't disagree with the action. The approval page shows the sentence above each Approve button and recomputes it after an edit.
+- **Tests:** unit tests cover every state/proposal combination in `describeRun` and the confirmation builders (recipients, subject, dates).
 
 ## 9. Scheduling & Triggers
 
@@ -393,7 +400,8 @@ Tests control time, randomness and remote responses so they are deterministic `[
 | WP-1..5 | Pulse Writer, renderer | pulse validator |
 | FE-1..6 | Explainer Writer, source library, allow-list | explainer + tone validators |
 | AG-1..8 | `lib/agents`, `lib/workflow`, `lib/events`, `components/Workflow*` | workflow tests, E2E |
-| AP-1..7 | approval page, `api/proposals/*`, workflow hook | approval tests |
+| AP-1..8 | approval page, `api/proposals/*`, workflow hook, `lib/ui/confirm.ts` | approval tests, confirmation-builder unit tests |
+| UX-1..3 | `lib/ui/status.ts`, `lib/queries/summary.ts`, dashboard | status-mapping unit tests, E2E |
 | MCP-1..8 | `api/mcp`, `lib/mcp` | MCP integration tests |
 
 ## 16. Architecture Decision Records

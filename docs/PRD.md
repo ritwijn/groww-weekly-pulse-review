@@ -246,6 +246,7 @@ Last checked: {date}
 | AP-5 | Approve, Edit, Reject and Run now require the **admin passcode**. Mentors without it see a read-only view with the buttons disabled and a note explaining why. |
 | AP-6 | Each decision is logged with timestamp, decision and payload hash, and shown in the run's audit trail. |
 | AP-7 | A run waiting for approval stays waiting indefinitely; no timeout auto-approves anything. |
+| AP-8 | Each action's Approve button sits under a **plain confirmation sentence** saying exactly what will happen, filled in with the real values. Doc: "Approve appending the Week of {date} entry to the Pulse Log." Email: "Approve creating an email draft to {recipients} with the subject '{subject}'. It will not be sent." The sentence updates after an edit. |
 
 ### 7.8 MCP Actions (post-approval)
 | ID | Requirement |
@@ -262,7 +263,7 @@ Last checked: {date}
 ### 7.9 Web App Pages
 | Page | Content | Access |
 |---|---|---|
-| `/` Dashboard | Latest pulse and explainer, run status, next scheduled run, "Run now" | Public (Run now: admin) |
+| `/` Dashboard | **Data summary line** (UX-1), latest pulse and explainer, run status (UX-2), next scheduled run, "Run now" | Public (Run now: admin) |
 | `/runs` | Run history: date, status, fee issue, review count | Public |
 | `/runs/[id]` | **Live Workflow view** (graph + timeline), insights, outputs, MCP Tool-Call Log, audit trail | Public |
 | `/runs/[id]/approve` | Approval page (§7.7) | Public view; actions admin only |
@@ -270,6 +271,14 @@ Last checked: {date}
 | `/drafts` | Email drafts ("Draft, not sent") | Public |
 | `/reviews` | Browse stored reviews, filter by source, rating, theme or dataset (seed vs. scraped); CSV downloads (RC-7) | Public |
 | `/about` | How it works: architecture diagram, agents, where approval happens, the identified fee issue, sources | Public |
+
+### 7.10 UX Copy & Status
+
+| ID | Requirement |
+|---|---|
+| UX-1 | The dashboard shows a **data summary line** before and between runs, e.g. "3,244 reviews stored · Play Store 2,610 · App Store 634 · analysis window 30 Aug – 22 Nov 2026 (12 weeks) · last collected Mon 23 Nov, 09:14 IST". Counts come from the database. |
+| UX-2 | Run status is always shown as a **plain-language line**, never a raw state name. For example: "Collecting reviews from both stores…", "Agents are analyzing 1,500 reviews…", "Waiting for approval. Nothing has been logged or drafted yet.", "Doc entry approved and logged. Email draft still waiting for approval.", "Completed. Entry logged and draft created (not sent).", "Needs attention: no fee issue had enough evidence this week." The raw state stays available in a tooltip for reviewers. |
+| UX-3 | Empty states explain what will happen next, e.g. "Nothing is logged yet. The first entry appears after an admin approves a run." |
 
 ## 8. Non-Functional Requirements
 
