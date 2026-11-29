@@ -19,6 +19,7 @@ import { computeThemeStats, needsRefinement } from "@/lib/analysis/stats";
 import { runAgent } from "@/lib/agents/run-agent";
 import type { AgentDefinition } from "@/lib/agents/types";
 import { sources } from "@/lib/db/schema";
+import { buildDocArgs, buildEmailArgs, createProposal } from "@/lib/proposals";
 import { renderExplainer, renderPulse, weekOf } from "@/lib/render/markdown";
 import { agentContext, contextFor, type RunServices } from "@/lib/runs/agent-context";
 import {
@@ -357,4 +358,59 @@ export async function stepQa(s: RunServices, round: number): Promise<QaVerdict &
 /** Quote/theme violations can't be fixed by rewriting text; they need a human. */
 export function blockingViolations(violations: Violation[]): Violation[] {
   return violations.filter((v) => v.target === "themes" || v.target === "quotes" || v.target === "fee");
+}
+
+// ---------- 8. Publisher ----------
+
+export async function stepPublish(s: RunServices): Promise<{ doc: string; email: string }> {
+  const [insights, pulse, expl] = await Promise.all([
+    loadArtifact<Insights>(s.db, s.runId, "insights"),
+    loadArtifact<{ draft: PulseDraft; markdown: string }>(s.db, s.runId, "pulse"),
+    loadArtifact<{ explainer: FeeExplainer; markdown: string }>(s.db, s.runId, "explainer"),
+  ]);
+  if (!insights || !pulse || !expl) throw new Error("Drafts are missing");
+  const validation = await codeViolations(s);
+  const queued: { doc?: string; email?: string } = {};
+
+  const proposeDoc = defineTool({
+    name: "propose_append_to_doc",
+    kind: "propose",
+    description: "Queues the Pulse Log entry for admin approval. Does not write anything to the Pulse Log.",
+    input: z.object({}),
+    execute: async () => {
+      const p = await createProposal(s.db, s.runId, "doc", buildDocArgs(insights, pulse.markdown, expl.explainer, s.runId), validation);
+      queued.doc = p.id;
+      return { proposal_id: p.id, status: "queued_for_human_approval" };
+    },
+  });
+  const proposeEmail = defineTool({
+    name: "propose_email_draft",
+    kind: "propose",
+    description: "Queues the email draft for admin approval. Does not create or send any email.",
+    input: z.object({ intro: z.string().min(10).max(400) }),
+    execute: async ({ intro }) => {
+      const p = await createProposal(s.db, s.runId, "email", buildEmailArgs(insights, pulse.markdown, expl.markdown, intro, s.runId), validation);
+      queued.email = p.id;
+      return { proposal_id: p.id, status: "queued_for_human_approval" };
+    },
+  });
+  const agent: AgentDefinition<z.ZodObject<{ summary: z.ZodString }>> = {
+    id: "publisher",
+    name: "Publisher",
+    system: prompts.publisher,
+    tools: [proposeDoc, proposeEmail],
+    output: z.object({ summary: z.string().min(5).max(300) }),
+    outputName: "publish_summary",
+    outputDescription: "Submit a one-sentence summary after queuing both proposals.",
+  };
+  await runAgent(agent, { pulse_markdown: pulse.markdown, explainer_markdown: expl.markdown, fee: insights.fee_issue.fee_name }, agentContext(s, "publisher"));
+
+  // Safety net: both proposals must exist even if the agent skipped one; code builds them the same way.
+  if (!queued.doc) queued.doc = (await createProposal(s.db, s.runId, "doc", buildDocArgs(insights, pulse.markdown, expl.explainer, s.runId), validation)).id;
+  if (!queued.email) {
+    const intro = "Here is this week's product pulse, with a reusable support explanation for the fee users are asking about most.";
+    queued.email = (await createProposal(s.db, s.runId, "email", buildEmailArgs(insights, pulse.markdown, expl.markdown, intro, s.runId), validation)).id;
+  }
+  await s.emit("publisher", "approval.requested", { doc_proposal: queued.doc, email_proposal: queued.email });
+  return { doc: queued.doc, email: queued.email };
 }

@@ -103,4 +103,16 @@ Role: QA Critic. Review the weekly pulse and the fee explainer before they go to
    actionable fixes, each targeted at "pulse" or "explainer".
 Submit with submit_qa_verdict.`,
   },
+  publisher: {
+    version: "publisher-1",
+    text: `${COMMON}
+
+Role: Publisher. Prepare the two actions a human will approve: a Pulse Log entry and an email draft.
+You cannot perform either action; your tools only queue proposals for an admin to review.
+1. Read the pulse and explainer in your input.
+2. Call propose_append_to_doc (no arguments needed; the entry is built from the approved drafts).
+3. Write a one- or two-sentence intro for the email to the product and support teams (neutral, no hype, no numbers
+   that aren't in the pulse), then call propose_email_draft with it.
+4. Submit a one-sentence summary with submit_publish_summary.`,
+  },
 } as const;
