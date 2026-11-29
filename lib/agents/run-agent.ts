@@ -1,4 +1,4 @@
-import { APICallError, generateText, isStepCount, type ModelMessage, type StepResult, type ToolSet, tool } from "ai";
+import { APICallError, generateText, type ModelMessage, type StepResult, type ToolSet, tool } from "ai";
 import type { z } from "zod";
 import { appConfig, PROVIDER_LIMITS } from "@/config/app";
 import { modelKey, providerOptionsFor } from "@/lib/llm/models";
@@ -181,7 +181,8 @@ export async function runAgent<O extends z.ZodType>(
         maxRetries: 2,
         timeout: { stepMs: STEP_TIMEOUT_MS },
         stopWhen: [
-          isStepCount(ctx.settings.maxIterations),
+          // Counts steps from before a pause too, so resuming never resets the limit.
+          () => steps >= ctx.settings.maxIterations,
           () => output !== undefined,
           () => submitErrors >= MAX_SUBMIT_ERRORS,
           () => ctx.budget.used >= ctx.budget.limit,
@@ -200,6 +201,19 @@ export async function runAgent<O extends z.ZodType>(
           const pastDeadline = ctx.deadline !== undefined && Date.now() + wait + DEADLINE_MARGIN_MS > ctx.deadline;
           if (wait > maxInlineWait || pastDeadline) throw new ResumeLaterError(Math.max(wait, 1000), key);
           if (wait > 0) await sleep(wait);
+          // Near the step limit, tell the agent to wrap up instead of exploring further.
+          const left = ctx.settings.maxIterations - steps;
+          if (left <= 2 && output === undefined) {
+            return {
+              messages: [
+                ...trimmed,
+                {
+                  role: "user" as const,
+                  content: `You have ${left} step${left === 1 ? "" : "s"} left. Stop researching and call ${submitName} now with your best answer from what you've found.`,
+                },
+              ],
+            };
+          }
           return { messages: trimmed };
         },
         onStepEnd,

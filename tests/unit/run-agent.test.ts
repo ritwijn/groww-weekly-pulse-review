@@ -176,6 +176,19 @@ describe("runAgent", () => {
     expect(emit.events.some((e) => e.type === "tool.result" && String(e.payload.error).includes("rejected"))).toBe(true);
   });
 
+  it("keeps counting steps across a resume and warns before the limit", async () => {
+    let stored: unknown = { messages: [{ role: "user", content: "{}" }], steps: 2, submitErrors: 0, nudges: 0, totals: { inputTokens: 0, outputTokens: 0 } };
+    const checkpoint = { load: async () => stored as never, save: async (c: unknown) => void (stored = c), clear: async () => void (stored = null) };
+    const loop: Turn = { toolCalls: [{ name: "lookup", input: { query: "again" } }] };
+    const { ctx, model } = setup(Array(10).fill(loop), {
+      checkpoint,
+      settings: { provider: "groq", model: "openai/gpt-oss-120b", effort: "high", maxOutputTokens: 1000, maxIterations: 4 },
+    });
+    await expect(runAgent(agent, {}, ctx)).rejects.toThrow(/no answer within 4 steps/);
+    expect(model.consumed()).toBe(2);
+    expect(JSON.stringify(model.calls.at(-1))).toContain("left. Stop researching");
+  });
+
   it("stops at the iteration cap", async () => {
     const loop: Turn = { toolCalls: [{ name: "lookup", input: { query: "again" } }] };
     const { ctx } = setup(Array(10).fill(loop), {
