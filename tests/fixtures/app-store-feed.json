@@ -1,0 +1,111 @@
+{
+ "feed": {
+  "entry": [
+   {
+    "updated": {
+     "label": "2026-11-27T01:47:12-07:00"
+    },
+    "im:rating": {
+     "label": "5"
+    },
+    "im:version": {
+     "label": "18.26.0"
+    },
+    "id": {
+     "label": "1000"
+    },
+    "title": {
+     "label": "Hidden charges"
+    },
+    "content": {
+     "label": "DP charges were deducted when I sold shares.",
+     "attributes": {
+      "type": "text"
+     }
+    },
+    "im:voteSum": {
+     "label": "0"
+    },
+    "im:contentType": {
+     "attributes": {
+      "term": "Application",
+      "label": "Application"
+     }
+    },
+    "im:voteCount": {
+     "label": "0"
+    }
+   },
+   {
+    "updated": {
+     "label": "2026-11-26T09:46:16-07:00"
+    },
+    "im:rating": {
+     "label": "2"
+    },
+    "im:version": {
+     "label": "18.26.0"
+    },
+    "id": {
+     "label": "1001"
+    },
+    "title": {
+     "label": "Great app"
+    },
+    "content": {
+     "label": "Easy to use for SIPs.",
+     "attributes": {
+      "type": "text"
+     }
+    },
+    "im:voteSum": {
+     "label": "0"
+    },
+    "im:contentType": {
+     "attributes": {
+      "term": "Application",
+      "label": "Application"
+     }
+    },
+    "im:voteCount": {
+     "label": "0"
+    }
+   },
+   {
+    "updated": {
+     "label": "2026-11-26T04:56:14-07:00"
+    },
+    "im:rating": {
+     "label": "1"
+    },
+    "im:version": {
+     "label": "18.26.0"
+    },
+    "id": {
+     "label": "1002"
+    },
+    "title": {
+     "label": "Crash"
+    },
+    "content": {
+     "label": "App crashes on login after update.",
+     "attributes": {
+      "type": "text"
+     }
+    },
+    "im:voteSum": {
+     "label": "0"
+    },
+    "im:contentType": {
+     "attributes": {
+      "term": "Application",
+      "label": "Application"
+     }
+    },
+    "im:voteCount": {
+     "label": "0"
+    }
+   }
+  ]
+ }
+}
