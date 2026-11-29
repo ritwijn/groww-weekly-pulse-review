@@ -107,8 +107,15 @@ export const runReviews = pgTable(
       .notNull()
       .references(() => reviews.id, { onDelete: "cascade" }),
     themeId: text("theme_id"),
+    /** Short per-run handle shown to agents as "R<ordinal>" (saves tokens vs. UUIDs). */
+    ordinal: integer("ordinal").notNull(),
+    /** True if this review is in the classified sample (all window reviews stay searchable). */
+    inSample: boolean("in_sample").notNull().default(false),
   },
-  (t) => [uniqueIndex("run_reviews_pk").on(t.runId, t.reviewId)],
+  (t) => [
+    uniqueIndex("run_reviews_pk").on(t.runId, t.reviewId),
+    uniqueIndex("run_reviews_ordinal").on(t.runId, t.ordinal),
+  ],
 );
 
 /** Versioned JSON outputs of each step (collection report, themes, insights, pulse, ...). */

@@ -1,0 +1,71 @@
+[
+  {
+    "id": "groww-dp-when-levied",
+    "fee_topic": "DP charges",
+    "url": "https://groww.in/help/stocks,-f&o,-ipo-&-mtf/searchable/when-are-dp-charges-levied",
+    "title": "When are DP charges levied? | Groww",
+    "publisher": "Groww",
+    "verified_at": "2026-11-30",
+    "facts": [
+      "DP charges apply when a scrip is debited from the demat account, and are calculated per sell transaction.",
+      "Depository charge: ₹3.5 per sell transaction (₹3.25 for women).",
+      "Groww charge: ₹16.5 per sell transaction; ₹0 if the sell value is under ₹100.",
+      "18% GST applies to the total of the depository and Groww charges."
+    ]
+  },
+  {
+    "id": "groww-dp-per-order",
+    "fee_topic": "DP charges",
+    "url": "https://groww.in/help/stocks,-f&o,-ipo-&-mtf/searchable/are-dp-charges-per-stock-or-per-order",
+    "title": "Are DP charges per stock or per order? | Groww",
+    "publisher": "Groww",
+    "verified_at": "2026-11-30",
+    "facts": [
+      "DP charges are applied per sell order, not per stock.",
+      "Selling several units of the same stock in one order attracts DP charges once.",
+      "Selling different stocks in separate orders attracts separate DP charges for each sell order.",
+      "Selling the same stock across multiple separate orders attracts DP charges once per sell order."
+    ]
+  },
+  {
+    "id": "groww-report-charges",
+    "fee_topic": "DP charges",
+    "url": "https://groww.in/help/stocks,-f&o,-ipo-&-mtf/discoverable/what-are-the-different-charges-mentioned-in-the-report",
+    "title": "What are the different charges mentioned in the report? | Groww",
+    "publisher": "Groww",
+    "verified_at": "2026-11-30",
+    "facts": [
+      "For delivery sells, DP charges are ₹16.5 (₹0 if the sell value is under ₹100) plus a depository fee of ₹3.5 (₹3.25 for women), subject to 18% GST.",
+      "For intraday, DP charges per sell transaction are ₹0.",
+      "GST is 18% on all charges."
+    ]
+  },
+  {
+    "id": "groww-pricing",
+    "fee_topic": "Brokerage",
+    "url": "https://groww.in/pricing",
+    "title": "Brokerage Charges & Pricing | Groww",
+    "publisher": "Groww",
+    "verified_at": "2026-11-30",
+    "facts": [
+      "Equity brokerage is ₹20 or 0.1% per executed order, whichever is lower, with a minimum of ₹5.",
+      "Account opening (trading and demat) is ₹0, and account maintenance charges are ₹0.",
+      "An auto square-off charge of ₹50 applies per open intraday position squared off by the system.",
+      "18% GST applies to brokerage, DP charges, exchange transaction charges, IPFT, SEBI turnover charges and other listed charges.",
+      "DP charges are listed for sell transactions only: depository ₹3.5 (₹3.25 for women) plus Groww ₹16.5 (₹0 below ₹100 debit value)."
+    ]
+  },
+  {
+    "id": "groww-other-fees",
+    "fee_topic": "Statutory charges",
+    "url": "https://groww.in/help/payments-&-withdrawals/payments-charges/apart-from-brokerage--what-fees-am-i-charged--93",
+    "title": "Apart from brokerage, what fees am I charged? | Groww",
+    "publisher": "Groww",
+    "verified_at": "2026-11-30",
+    "facts": [
+      "Apart from brokerage, orders can attract regulatory and statutory charges: STT, stamp duty, exchange transaction charges, SEBI turnover charges and the Investor Protection Fund Trust charge.",
+      "DP charges apply only on sell transactions for stocks.",
+      "GST and other charges may also apply; detailed amounts are on Groww's pricing page."
+    ]
+  }
+]

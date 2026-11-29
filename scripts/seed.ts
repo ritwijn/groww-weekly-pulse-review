@@ -13,10 +13,22 @@ import { insertReviews } from "../lib/collect/store";
 import type { CleanReview } from "../lib/collect/types";
 import { parseCsv } from "../lib/csv";
 import { createDb } from "../lib/db/client";
+import { sources } from "../lib/db/schema";
 
 config({ path: ".env.local", quiet: true });
 
 const SEED_CSV_PATH = "data/reviews.seed.csv";
+const SOURCES_PATH = "data/sources.seed.json";
+
+const SourceRow = z.object({
+  id: z.string().min(1),
+  fee_topic: z.string().min(1),
+  url: z.string().url().startsWith("https://"),
+  title: z.string().min(1),
+  publisher: z.string().min(1),
+  verified_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  facts: z.array(z.string().min(1)).min(1),
+});
 
 const SeedRow = z.object({
   source: z.enum(["play_store", "app_store"]),
@@ -49,8 +61,25 @@ async function main() {
     appVersion: r.app_version || null,
   }));
 
-  const inserted = await insertReviews(createDb(url), reviews, "seed");
+  const db = createDb(url);
+  const inserted = await insertReviews(db, reviews, "seed");
   console.log(`Seed reviews: ${rows.length} in file, ${inserted} newly inserted, ${rows.length - inserted} already present.`);
+
+  // The source library is curated by hand; re-seeding updates entries in place.
+  const library = z.array(SourceRow).parse(JSON.parse(readFileSync(SOURCES_PATH, "utf8")));
+  for (const s of library) {
+    const values = {
+      id: s.id,
+      feeTopic: s.fee_topic,
+      url: s.url,
+      title: s.title,
+      publisher: s.publisher,
+      facts: s.facts,
+      verifiedAt: s.verified_at,
+    };
+    await db.insert(sources).values(values).onConflictDoUpdate({ target: sources.id, set: values });
+  }
+  console.log(`Source library: ${library.length} official sources upserted.`);
 }
 
 main().catch((error) => {

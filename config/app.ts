@@ -67,10 +67,15 @@ export const appConfig = {
     quoteCount: 3,
     maxQuoteWords: 40,
     minFeeMentions: 5,
-    classifyBatchSize: 100,
+    /** Small batches keep each classification request well under free-tier tokens-per-minute limits. */
+    classifyBatchSize: 40,
     /** Free-tier budget: classify at most this many reviews per run (stratified sample beyond it). */
     maxReviewsToClassify: 1500,
     otherBucketMaxShare: 0.15,
+    /** Review text is shortened to this many characters in agent tool results (full text is kept for quotes). */
+    snippetChars: 220,
+    /** Agents keep only the most recent tool results in context; older ones are trimmed. */
+    keepRecentToolResults: 4,
   },
 
   outputs: {

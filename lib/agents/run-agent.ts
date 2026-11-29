@@ -1,5 +1,6 @@
 import { APICallError, generateText, isStepCount, type ModelMessage, type StepResult, type ToolSet, tool } from "ai";
 import type { z } from "zod";
+import { appConfig } from "@/config/app";
 import { modelKey, providerOptionsFor } from "@/lib/llm/models";
 import { costUsd } from "@/lib/llm/pricing";
 import { estimateTokens, stateFromHeaders, waitMsFor } from "@/lib/llm/rate-limit";
@@ -18,6 +19,28 @@ const STEP_TIMEOUT_MS = 120_000;
 const THINKING_PREVIEW_CHARS = 1_500;
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Keeps requests small for free-tier token limits: all but the most recent `keep` tool
+ * messages have their results replaced with a short placeholder. The agent still sees
+ * which tools it called; it can call them again if it needs the details.
+ */
+export function trimOldToolResults(messages: ModelMessage[], keep: number): ModelMessage[] {
+  const toolIndexes = messages.flatMap((m, i) => (m.role === "tool" ? [i] : []));
+  const trim = new Set(toolIndexes.slice(0, Math.max(0, toolIndexes.length - keep)));
+  if (trim.size === 0) return messages;
+  return messages.map((m, i) => {
+    if (!trim.has(i) || m.role !== "tool") return m;
+    return {
+      ...m,
+      content: m.content.map((part) =>
+        part.type === "tool-result"
+          ? { ...part, output: { type: "text" as const, value: "[older result trimmed to save space; call the tool again if needed]" } }
+          : part,
+      ),
+    };
+  });
+}
 
 export const submitToolName = (agent: Pick<AgentDefinition, "outputName">) => `submit_${agent.outputName}`;
 
@@ -134,10 +157,12 @@ export async function runAgent<O extends z.ZodType>(
           () => ctx.budget.used >= ctx.budget.limit,
         ],
         prepareStep: async ({ messages: current }) => {
-          const wait = waitMsFor(await ctx.rateStore.get(key), estimateTokens(JSON.stringify(current)), now());
+          const trimmed = trimOldToolResults(current, appConfig.analysis.keepRecentToolResults);
+          const estimate = estimateTokens(agent.system.text + JSON.stringify(trimmed));
+          const wait = waitMsFor(await ctx.rateStore.get(key), estimate, now());
           if (wait > maxInlineWait) throw new ResumeLaterError(wait, key);
           if (wait > 0) await sleep(wait);
-          return {};
+          return { messages: trimmed };
         },
         onStepEnd,
       });

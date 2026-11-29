@@ -14,8 +14,9 @@ const PATTERNS: RegExp[] = [
   // Indian mobile numbers, optional +91 / 0 prefix, optional spaces or dashes
   /(?:\+91[\s-]?|\b0)?\b[6-9]\d{4}[\s-]?\d{5}\b/g,
   // Long digit runs (account, Aadhaar, card, demat/BO IDs, support ticket numbers): 7+ digits,
-  // allowing spaces or dashes. Ticket numbers link a review to a customer's support case.
-  /\b\d(?:[\s-]?\d){6,}\b/g,
+  // allowing single spaces (Aadhaar style). Dashes aren't allowed, so dates like 2026-11-30 survive.
+  // Ticket numbers link a review to a customer's support case.
+  /\b\d(?: ?\d){6,}\b/g,
   // Names addressed with "@", e.g. "@ Sandeep Singh". Mentions of the company itself are kept.
   /@\s?(?!Groww\b)[A-Z][a-z]+(?:\s[A-Z][a-z]+)?/g,
 ];
