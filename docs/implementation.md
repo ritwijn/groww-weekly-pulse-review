@@ -117,7 +117,7 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 ### Tasks
 1. **Fetchers**: `lib/collect/`
    - `playStore.ts`: `google-play-scraper` `reviews({ appId, sort: NEWEST, num, lang: 'en', country: 'in' })` with pagination until reviews are older than the window start or older than the newest stored review.
-   - `appStore.ts`: `app-store-scraper` `reviews({ id, country: 'in', sort: RECENT, page })` for pages 1..10 (the feed limit), stopping early on the same rule.
+   - `app-store.ts`: calls Apple's public reviews feed directly (`itunes.apple.com/in/rss/customerreviews/page=N/id=1404871703/sortBy=mostRecent/json`; the exact `sortBy=mostRecent` casing matters) for pages 1..10 (the feed limit, ~500 reviews ≈ 12 weeks for Groww), stopping early on the same rule. *Chosen over `app-store-scraper`, which is a thin wrapper around this feed and unmaintained since 2023.*
    - Both return a common `RawReview { source, sourceReviewId, date, rating, text, appVersion? }`. Timeout of 20 s per page. Errors are caught per source and returned as warnings `[RC-8]`.
 2. **Cleaning**: `lib/collect/clean.ts`
    - Drop rules with counted reasons: empty, rating outside 1–5, bad date, duplicate ID, duplicate normalized text, non-English (heuristic: share of Latin letters + common-English-word hit rate; Hinglish counts as English if Latin script, recorded as a known limitation).
@@ -141,6 +141,8 @@ P3 can start alongside P2. P6 can start once P3's event log exists, using fake e
 - Integration: fetchers against **recorded fixtures** (no live network in CI); idempotent upsert (running twice inserts 0 the second time).
 - Route: the cron route rejects a missing or wrong secret.
 - Manual: one live fetch locally per store; record counts.
+
+**P2 results (2026-11-30):** initial dataset = 10,999 reviews (Play 10,601 · App Store 398), 6 Sep → 28 Nov 2026; dropped 298 with no letters and 138 non-English. PII audit after tightening the rules (7+ digit runs incl. support ticket numbers; `@ Name` mentions): 0 remaining matches. Seed load takes ~4 s and is idempotent.
 
 **DoD P2:** production holds ≥ 8 weeks of reviews from both stores; a cron-triggered collect works (trigger it by hand with the secret); every CSV download works; no upload route exists (route test asserts `POST` to reviews endpoints returns 405).
 
@@ -380,7 +382,7 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 | `tailwindcss`, shadcn/ui (+ `@radix-ui/*`, `lucide-react`) | UI | P1 |
 | `drizzle-orm`, `drizzle-kit`, `@neondatabase/serverless` | DB | P1 |
 | `zod` | Schemas and validation | P1 |
-| `google-play-scraper`, `app-store-scraper` | Review fetch | P2 |
+| `google-play-scraper` (Play Store); Apple feed via `fetch` (no package) | Review fetch | P2 |
 | `papaparse` | CSV reading (seed loader) and writing (downloads) | P2 |
 | `ai`, `@ai-sdk/groq`, `@ai-sdk/anthropic` | Model layer (Groq default, Claude optional) | P3 |
 | `zod-to-json-schema` (only if the Zod version lacks built-in JSON Schema) | Structured outputs | P3 |
