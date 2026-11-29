@@ -22,7 +22,7 @@ describe("passcode hashing", () => {
 
   it("rejects malformed stored hashes", () => {
     expect(verifyPasscode("x", "not-a-hash")).toBe(false);
-    expect(verifyPasscode("x", "bcrypt$1$2$3$4$5")).toBe(false);
+    expect(verifyPasscode("x", "bcrypt:1:2:3:4:5")).toBe(false);
   });
 
   it("uses a random salt per hash", () => {

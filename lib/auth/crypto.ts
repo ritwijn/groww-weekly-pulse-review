@@ -6,20 +6,28 @@ import { createHash, createHmac, randomBytes, scryptSync, timingSafeEqual } from
 
 const SCRYPT = { N: 16384, r: 8, p: 1, keyLength: 64 } as const;
 
-/** Returns `scrypt$N$r$p$<salt b64url>$<hash b64url>`. */
+/**
+ * Returns `scrypt:N:r:p:<salt b64url>:<hash b64url>`.
+ * Uses `:` rather than `$` because .env loaders expand `$NAME` as a variable reference.
+ */
 export function hashPasscode(passcode: string, salt: Buffer = randomBytes(16)): string {
   const hash = scryptSync(passcode, salt, SCRYPT.keyLength, {
     N: SCRYPT.N,
     r: SCRYPT.r,
     p: SCRYPT.p,
   });
-  return ["scrypt", SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString("base64url"), hash.toString("base64url")].join(
-    "$",
-  );
+  return [
+    "scrypt",
+    SCRYPT.N,
+    SCRYPT.r,
+    SCRYPT.p,
+    salt.toString("base64url"),
+    hash.toString("base64url"),
+  ].join(":");
 }
 
 export function verifyPasscode(passcode: string, stored: string): boolean {
-  const parts = stored.split("$");
+  const parts = stored.split(":");
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;
   const [, n, r, p, saltB64, hashB64] = parts;
   const expected = Buffer.from(hashB64, "base64url");

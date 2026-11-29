@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const ServerEnvSchema = z.object({
   DATABASE_URL: z.string().url(),
-  ADMIN_PASSCODE_HASH: z.string().startsWith("scrypt$"),
+  ADMIN_PASSCODE_HASH: z.string().startsWith("scrypt:"),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   CRON_SECRET: z.string().min(16),
   MCP_INTERNAL_TOKEN: z.string().min(32),
