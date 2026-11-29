@@ -1,0 +1,453 @@
+# PRD: Groww Weekly Pulse & Fee Clarifier
+
+| Field | Value |
+|---|---|
+| Product | Groww (investing & trading app) |
+| Project | Agentic AI workflow, deployed as a live web app: Review Collection → Review Intelligence → Weekly Product Pulse → Fee Explainer → approval-gated MCP actions |
+| Status | Draft v2 (live app + weekly schedule + visible agentic workflow) |
+| Last updated | 2026-11-29 |
+| Source | [`docs/problemstatement.txt`](problemstatement.txt) |
+| Architecture | [`docs/architecture.md`](architecture.md) |
+
+---
+
+## 1. Background
+
+Groww users leave thousands of public reviews on the Play Store and App Store. These reviews hold useful signal: bugs, UX friction, feature requests and, very often, confusion about fees and charges (brokerage, DP charges, exit load, AMC, etc.). Today, turning this raw feedback into something actionable is manual and inconsistent:
+
+- **Product teams** lack a dependable weekly read on user sentiment and the issues that are trending.
+- **Support teams** keep answering the same fee questions one ticket at a time, with no standard, sourced explanation to reuse.
+
+This project builds a **live, scheduled, agentic AI workflow**. Every week, a team of AI agents collects fresh reviews and turns them into:
+1. A structured **internal weekly product pulse**.
+2. A **standardized, sourced fee explanation**, tied directly to what users are confused about.
+
+A human approves the result in the web app. Only then are both outputs **logged to a doc and drafted as an email via MCP tool calls**. **No email is ever sent.**
+
+The app is deployed on **Vercel** and shared as a **public link for review by NextLeap mentors**. Mentors can watch the agents work, step by step.
+
+## 2. Problem Statement
+
+> Build an AI workflow that transforms raw customer feedback into a structured internal update and a ready-to-use customer communication, and uses MCP (with approval gating) to log and share the output across internal tools.
+
+The workflow simulates a real Product + Support loop:
+- Product tracks user sentiment week over week.
+- Support proactively writes clear explanations for recurring confusion.
+
+### 2.1 How this project reads the brief
+
+| Brief says | This project does |
+|---|---|
+| "1 public reviews CSV (last 8–12 weeks)" | Reviews are **fetched automatically every week** and stored. Each run analyzes the rolling last 8–12 weeks, and a **CSV export** of the analyzed reviews is produced as the deliverable. A CSV can also be uploaded by hand as an alternative input. |
+| "Show a user approval step before taking any action" | A **web approval page** with Approve / Edit / Reject for each action, protected by an admin passcode. |
+| "Append to Notes/Doc" | An MCP tool call `append_to_doc` to the app's own **MCP server**, which appends to an in-app **Pulse Log** (a simulated doc). It can later be pointed at Google Docs. |
+| "Create Email Draft (No auto-send)" | An MCP tool call `create_email_draft`, which saves a draft to an in-app **Email Drafts** page, clearly marked "Draft, not sent". There is **no send capability anywhere** in the system. |
+| "A simple simulated approval step" is acceptable | The approval is real (a person clicks a button). The action targets are simulated, but the **MCP calls are real** (a real MCP client talking to a real MCP server over HTTP). |
+
+## 3. Goals & Non-Goals
+
+### 3.1 Goals
+| # | Goal |
+|---|---|
+| G1 | Pull the main themes (max 5) out of the last 8–12 weeks of public reviews and rank the top 3. |
+| G2 | Surface 3 **real, verbatim** user quotes that support the themes. |
+| G3 | Find **one** recurring fee or charge confusion, backed by evidence from the reviews. |
+| G4 | Produce a weekly pulse of **≤250 words** with a fixed structure. |
+| G5 | Produce a fee explainer of **≤6 bullets** in a neutral, facts-only tone, with **2 official source links** and a "Last checked" date. |
+| G6 | Require **explicit human approval** in the web app before any MCP action. |
+| G7 | After approval, call MCP tools to **append** a structured entry to the Pulse Log and **create** an email draft. Never send. |
+| G8 | **Run automatically every week** on a schedule, with a manual "Run now" for demos. |
+| G9 | **Make the agentic workflow visible**: a live view of each agent's status, reasoning summary, tool calls and handoffs, during a run and replayable afterwards. |
+| G10 | Be **publicly viewable by mentors** through a shared Vercel URL, with no login needed to view. Admin actions are protected. |
+
+### 3.2 Non-Goals
+- Sending any email, or posting anything outside the app.
+- Writing to real Google Docs or Gmail in v1. The MCP tools target in-app storage; real Google targets are a v2 option.
+- Personalized replies to individual reviewers.
+- Financial or investment advice of any kind.
+- Multi-product or multi-language support (v1 is English only).
+- User accounts or roles beyond a single admin passcode.
+- Real-time review streaming (weekly batch only).
+
+## 4. Users & Personas
+
+| Persona | Need | What they get |
+|---|---|---|
+| **Priya, Product Manager** | A quick weekly read on what users are struggling with | Weekly Product Pulse (themes, quotes, observation, 3 action ideas) |
+| **Arjun, Support Lead** | A consistent, accurate answer to a fee question that keeps coming up | Fee Explainer snippet ready to paste into tickets or macros |
+| **Operator / Admin** (the project owner) | Confidence that nothing goes out without being checked | Approval page with exact MCP payloads; Run now; passcode-protected |
+| **NextLeap Mentor** (reviewer) | To understand and evaluate how the system works, quickly | A public dashboard: latest pulse, the live agent workflow view, MCP tool-call log, Pulse Log, email drafts, run history |
+
+## 5. User Stories
+
+1. As a **PM**, I want reviews grouped into a small number of themes so I can see the big picture without reading hundreds of reviews.
+2. As a **PM**, I want real user quotes next to each theme so the insights feel credible.
+3. As a **PM**, I want 3 concrete action ideas so the pulse leads to decisions.
+4. As a **Support Lead**, I want the most misunderstood fee identified automatically from reviews so I address real confusion.
+5. As a **Support Lead**, I want a short, neutral, sourced explanation I can reuse in replies.
+6. As an **Operator**, I want the workflow to run by itself every week so I don't have to remember.
+7. As an **Operator**, I want to approve, edit or reject each action before it happens.
+8. As an **Operator**, I want a "Run now" button so I can demo a full run on demand.
+9. As a **Mentor**, I want to watch the agents work (who is doing what, which tools they call, how they hand off) so I can judge the agentic design.
+10. As a **Mentor**, I want to see the exact MCP requests and responses so I can verify that MCP is really used and gated.
+11. As a **Mentor**, I want to browse past runs so I can review results even when no run is in progress.
+
+## 6. System Overview
+
+```
+             ┌──────────── Vercel Cron (weekly) / "Run now" (admin) ────────────┐
+             ▼                                                                   │
+  ┌─────────────────────┐                                                        │
+  │ Collector           │  fetch Play Store + App Store reviews → DB (dedupe)    │
+  └──────────┬──────────┘                                                        │
+             ▼                                                                   │
+  ┌─────────────────────┐   ┌─────────────────────┐                              │
+  │ Theme Analyst agent │   │ Fee Investigator    │   (run in parallel)          │
+  │ ≤5 themes, top 3    │   │ agent: 1 fee issue  │                              │
+  └──────────┬──────────┘   └──────────┬──────────┘                              │
+             ▼                         │                                         │
+  ┌─────────────────────┐              │                                         │
+  │ Quote Curator agent │              │                                         │
+  │ 3 verbatim quotes   │              │                                         │
+  └──────────┬──────────┘              │                                         │
+             ▼                         ▼                                         │
+  ┌─────────────────────┐   ┌─────────────────────┐                              │
+  │ Pulse Writer agent  │   │ Explainer Writer    │   (run in parallel)          │
+  │ ≤250 words          │   │ agent: ≤6 bullets   │                              │
+  └──────────┬──────────┘   └──────────┬──────────┘                              │
+             └────────────┬────────────┘                                         │
+                          ▼                                                      │
+               ┌─────────────────────┐   revise (≤2 loops)                       │
+               │ QA Critic agent     │──────────▶ writers                        │
+               └──────────┬──────────┘                                           │
+                          ▼                                                      │
+               ┌─────────────────────┐                                           │
+               │ Publisher agent     │  proposes MCP tool calls (queued)         │
+               └──────────┬──────────┘                                           │
+                          ▼                                                      │
+               ┌─────────────────────┐                                           │
+               │ HUMAN APPROVAL      │  web page · Approve / Edit / Reject       │
+               └──────────┬──────────┘                                           │
+                          ▼ approved only                                        │
+           ┌──────────────┴───────────────┐                                      │
+           ▼                              ▼                                      │
+  MCP: append_to_doc             MCP: create_email_draft                         │
+  → Pulse Log page               → Email Drafts page (never sent)                │
+                                                                                 │
+  Every step streams events to the ── Live Agent Workflow view ──────────────────┘
+```
+
+## 7. Functional Requirements
+
+### 7.1 Review Collection (scheduled)
+| ID | Requirement |
+|---|---|
+| RC-1 | A scheduled job runs **weekly on Monday at 09:00 IST** (configurable) and starts a full run. On the Vercel Hobby plan the trigger may land anywhere within the 09:00–09:59 hour; the UI shows the actual start time. |
+| RC-2 | The admin can start a run on demand ("Run now"). Only one run may be active at a time. |
+| RC-3 | Fetch recent public Groww reviews from **both the Google Play Store and the Apple App Store**. Each source can be turned off in config, and a failure in one source doesn't block the other. |
+| RC-4 | Store reviews in the database, **deduplicated** by `(source, source_review_id)`. Fetching is incremental: only reviews newer than the last stored one are added. |
+| RC-5 | Each run analyzes the rolling window of **the last 8–12 weeks** (default 12) of stored reviews. If coverage is < 8 weeks, warn and continue. |
+| RC-6 | The admin can upload a CSV by hand (`review_id, date, rating, review_text[, source]`) as an alternative or a seed. |
+| RC-7 | Each run exports the analyzed reviews as a **CSV download** (deliverable D5). |
+| RC-8 | If fetching fails (store change, rate limit), the run continues with the reviews already stored and records a warning. |
+
+### 7.2 Review Cleaning
+| ID | Requirement |
+|---|---|
+| CL-1 | Drop rows with empty text, duplicates, ratings outside 1–5, and non-English text; record counts per reason. |
+| CL-2 | Strip PII (emails, phone numbers, PAN- or account-like strings) **before** text is stored for analysis or sent to the LLM. |
+
+### 7.3 Review Intelligence
+| ID | Requirement |
+|---|---|
+| RI-1 | Group reviews into **at most 5 themes**. Each theme has a label, a one-line description, a review count, a share of total (%), average rating, and negative share. |
+| RI-2 | Rank themes and select the **top 3** (volume weighted by negative sentiment and recency). |
+| RI-3 | Extract **exactly 3 verbatim user quotes** (each ≤ 40 words) mapped to the top themes. Each quote must match its source review text exactly (checked in code) and keep its review ID. |
+| RI-4 | Detect **1 recurring fee or charge confusion**: mentioned in at least N reviews (default 5) and about a specific, named fee. |
+| RI-5 | Fee issue output: `fee_name`, `confusion_summary` (what users believe vs. what actually happens), `mention_count`, 2–3 evidence review IDs. |
+| RI-6 | All counts and percentages are **computed in code**, never by the LLM. |
+
+### 7.4 Weekly Product Pulse (internal)
+| ID | Requirement |
+|---|---|
+| WP-1 | **≤ 250 words**, enforced by a check in code. |
+| WP-2 | Fixed sections in order: **Top Themes** (3), **What Users Are Saying** (the 3 quotes), **Key Observation**, **Action Ideas** (exactly 3). |
+| WP-3 | Header: `Groww Weekly Product Pulse, Week of <YYYY-MM-DD>`. |
+| WP-4 | Only facts from the run's insights; no invented numbers. |
+| WP-5 | Viewable in the app; downloadable as Markdown (deliverable D2). |
+
+**Template:**
+```markdown
+# Groww Weekly Product Pulse, Week of {date}
+
+**Top Themes**
+1. {theme_1}: {summary} ({share}%)
+2. {theme_2}: {summary} ({share}%)
+3. {theme_3}: {summary} ({share}%)
+
+**What Users Are Saying**
+- "{quote_1}"
+- "{quote_2}"
+- "{quote_3}"
+
+**Key Observation**
+{observation}
+
+**Action Ideas**
+1. {action_1}
+2. {action_2}
+3. {action_3}
+```
+
+### 7.5 Fee Explainer (support snippet)
+| ID | Requirement |
+|---|---|
+| FE-1 | Explains **the fee identified in RI-4**, not a generic one. The header names the fee and the confusion it addresses. |
+| FE-2 | **≤ 6 bullets**: what it is, when it applies, how much or how it is calculated, why it's charged, where to see it, how to reduce it (if applicable). |
+| FE-3 | **Neutral, facts-only tone.** No marketing, opinions, apologies, or investment advice. |
+| FE-4 | **Exactly 2 official source links**, from an allow-listed set of domains (Groww, SEBI, AMFI, NSE, BSE, CDSL, NSDL, AMC sites). |
+| FE-5 | Ends with `Last checked: <YYYY-MM-DD>`, the date the sources were fetched. |
+| FE-6 | Every fact comes from a cited source page, fetched during the run or taken from a curated source library. |
+
+**Template:**
+```markdown
+### Understanding {fee_name}
+_Addresses: {confusion_summary}_
+
+- {bullet_1}
+- ...(≤6)
+
+**Sources:**
+1. {source_link_1}
+2. {source_link_2}
+
+Last checked: {date}
+```
+
+### 7.6 Agentic Workflow & Visualization
+| ID | Requirement |
+|---|---|
+| AG-1 | The workflow is carried out by **named, specialized AI agents** (§6). Each agent has a defined role, its own tools, and a structured output. Agents choose which tools to call and in what order. |
+| AG-2 | Agents hand off through structured outputs. The orchestrator runs independent agents **in parallel** (Theme Analyst ∥ Fee Investigator; Pulse Writer ∥ Explainer Writer). |
+| AG-3 | A **QA Critic** agent reviews both drafts against the rules (§10) and can send them back to the writers with specific fixes (max 2 revision loops). |
+| AG-4 | Every agent step emits events (started, reasoning summary, tool call + result, output, handoff, finished or failed), which are stored per run. |
+| AG-5 | A **Live Workflow view** shows the agent graph with per-agent status (idle / running / waiting / done / failed), a timeline of events, and expandable tool calls with inputs and outputs. It updates during a run (≤ 2 s delay). |
+| AG-6 | Past runs can be **replayed** in the same view. |
+| AG-7 | Each agent card shows the model, tokens used, duration and cost estimate. |
+| AG-8 | Deterministic steps (fetching, counting, validation) are labeled as **tool steps**, visually distinct from **agent** steps, so the view is honest about what the LLM decides. |
+
+### 7.7 Approval Gate
+| ID | Requirement |
+|---|---|
+| AP-1 | **No MCP action runs without explicit approval in the web app.** |
+| AP-2 | The approval page shows the weekly pulse, the fee explainer, and the **exact MCP tool-call payloads** (`append_to_doc` arguments; `create_email_draft` arguments). |
+| AP-3 | Options for each action: **Approve**, **Edit** (edit, re-validate, re-preview), **Reject** (no action; logged). |
+| AP-4 | Doc and email are approved **separately**. |
+| AP-5 | Approve, Edit, Reject, Run now and CSV upload require the **admin passcode**. Mentors without it see a read-only view with the buttons disabled and a note explaining why. |
+| AP-6 | Each decision is logged with timestamp, decision and payload hash, and shown in the run's audit trail. |
+| AP-7 | A run waiting for approval stays waiting indefinitely; no timeout auto-approves anything. |
+
+### 7.8 MCP Actions (post-approval)
+| ID | Requirement |
+|---|---|
+| MCP-1 | The app hosts an **MCP server** (Streamable HTTP) exposing exactly two tools: `append_to_doc` and `create_email_draft`. There is no send tool. |
+| MCP-2 | After approval, the app's **MCP client** calls the approved tool with the approved payload. |
+| MCP-3 | `append_to_doc` appends (never overwrites) an entry with: `date`, `top_themes`, `weekly_pulse`, `identified_fee_issue`, `explanation_bullets`, `source_links`. It is shown on the **Pulse Log** page (deliverable D3). |
+| MCP-4 | Idempotent: appending a second entry for the same week asks for confirmation. |
+| MCP-5 | `create_email_draft` saves a draft with subject `Weekly Product Pulse + Customer Clarification — Week of <YYYY-MM-DD>` and a body containing (1) the weekly pulse and (2) the fee explanation as a clearly marked **reusable support snippet**. Shown on the **Email Drafts** page, labeled "Draft, not sent" (deliverable D4). |
+| MCP-6 | Recipients are placeholder team aliases (`product-team@example.com`, `support-team@example.com`), configurable. |
+| MCP-7 | Every MCP request and response is logged and shown in an **MCP Tool-Call Log** on the run page. |
+| MCP-8 | The MCP server only accepts requests carrying the app's internal token. |
+
+### 7.9 Web App Pages
+| Page | Content | Access |
+|---|---|---|
+| `/` Dashboard | Latest pulse and explainer, run status, next scheduled run, "Run now" | Public (Run now: admin) |
+| `/runs` | Run history: date, status, fee issue, review count | Public |
+| `/runs/[id]` | **Live Workflow view** (graph + timeline), insights, outputs, MCP Tool-Call Log, audit trail | Public |
+| `/runs/[id]/approve` | Approval page (§7.7) | Public view; actions admin only |
+| `/pulse-log` | The appended doc entries (simulated doc) | Public |
+| `/drafts` | Email drafts ("Draft, not sent") | Public |
+| `/reviews` | Browse stored reviews, filter by theme or rating; CSV export; CSV upload | Public (upload: admin) |
+| `/about` | How it works: architecture diagram, agents, where approval happens, the identified fee issue, sources | Public |
+
+## 8. Non-Functional Requirements
+
+| Category | Requirement |
+|---|---|
+| **Accuracy / grounding** | Verbatim quote check; counts computed in code; fee facts only from cited official sources. |
+| **Determinism** | Structured outputs with schemas for every agent; prompts versioned in the repo; the same stored reviews give the same counts. |
+| **Length control** | Hard checks: pulse ≤ 250 words, explainer ≤ 6 bullets, exactly 3 quotes, exactly 2 links, ≤ 5 themes. |
+| **Safety** | No send capability anywhere. MCP only after approval. PII scrubbed. Admin actions passcode-protected. |
+| **Performance** | A full run finishes in < 10 minutes. The dashboard loads in < 2 s. The live view updates within 2 s. |
+| **Cost** | Target < $2 in LLM spend per run (shown on the run page). Manual runs rate-limited (e.g. max 5 per day). |
+| **Availability** | The public URL works at review time. Past runs stay viewable even if a new run fails. |
+| **Observability** | Every agent event, tool call, LLM usage figure and MCP call is stored per run and visible in the UI. |
+| **Secrets** | API keys, admin passcode, cron secret and MCP token live in Vercel environment variables. Never committed or sent to the browser. |
+| **Accessibility** | Keyboard-navigable, labeled controls; status is shown with both color and text. |
+
+## 9. Data Contracts
+
+### 9.1 Insights (per run)
+```json
+{
+  "run_date": "2026-11-29",
+  "window": { "start": "2026-09-06", "end": "2026-11-29", "weeks": 12 },
+  "review_count": 1240,
+  "themes": [
+    { "id": "T1", "label": "Pricing & charges confusion", "description": "Users surprised by deductions on sell orders",
+      "count": 312, "share_pct": 25.2, "avg_rating": 1.8, "neg_share_pct": 71.0, "rank": 1 }
+  ],
+  "top_themes": ["T1", "T2", "T3"],
+  "quotes": [{ "review_id": "gp_0182", "theme_id": "T1", "text": "verbatim text..." }],
+  "fee_issue": {
+    "fee_name": "DP charges",
+    "confusion_summary": "Users believe Groww charges a hidden fee on every sell; it is a depository charge per scrip per day of sale.",
+    "mention_count": 47,
+    "evidence_review_ids": ["gp_0182", "gp_0410", "as_0977"]
+  }
+}
+```
+
+### 9.2 MCP `append_to_doc` arguments
+```json
+{
+  "date": "2026-11-29",
+  "top_themes": ["Pricing & charges confusion", "App performance", "KYC / onboarding"],
+  "weekly_pulse": "<markdown, ≤250 words>",
+  "identified_fee_issue": "DP charges on sell orders",
+  "explanation_bullets": ["...", "..."],
+  "source_links": ["https://...", "https://..."]
+}
+```
+
+### 9.3 MCP `create_email_draft` arguments
+```json
+{
+  "to": ["product-team@example.com", "support-team@example.com"],
+  "subject": "Weekly Product Pulse + Customer Clarification — Week of 2026-11-29",
+  "body_markdown": "## Weekly Product Pulse\n...\n\n---\n## Support Snippet: DP charges\n..."
+}
+```
+
+## 10. Validation & Guardrails
+
+Run by code (and used by the QA Critic agent) before approval. Any failure blocks approval: the writers retry up to 2 times, then the failure is shown to the operator, who can edit by hand.
+
+| Check | Rule |
+|---|---|
+| Theme count | 1 ≤ themes ≤ 5; exactly 3 top themes |
+| Quotes | Exactly 3; each a verbatim substring of its review's text; ≤ 40 words |
+| Fee linkage | `mention_count ≥ N`; explainer `fee_name` equals the detected fee issue |
+| Pulse | ≤ 250 words; all 4 sections; exactly 3 action ideas; no numbers absent from the insights |
+| Explainer | ≤ 6 bullets; exactly 2 URLs; URLs on the domain allow-list; "Last checked:" present |
+| Tone | No promotional, apologetic or advisory language (lexicon check + QA Critic) |
+| PII | No phone, email or PAN patterns in any output |
+
+**Official domain allow-list (initial):** `groww.in`, `sebi.gov.in`, `amfiindia.com`, `nseindia.com`, `bseindia.com`, `cdslindia.com`, `nsdl.co.in`, plus AMC domains as needed.
+
+## 11. Sources (Deliverable: 4–6 URLs)
+
+A curated **source library** (seeded in the repo) holds official pages for the likely fee topics (DP charges, exit load, brokerage, AMC, STT, stamp duty), each with URL, title, publisher and key facts. During a run, the Explainer Writer may also fetch allow-listed official pages to confirm current figures. The run page lists every source used. The README lists the 4–6 URLs behind the identified fee issue.
+
+## 12. Tech Stack (summary; details in architecture.md)
+
+| Layer | Choice |
+|---|---|
+| App framework | Next.js (App Router) + TypeScript, deployed on Vercel |
+| Scheduling | Vercel Cron Jobs (weekly) + admin "Run now" |
+| Durable orchestration | Vercel Workflow (durable steps with a human-approval pause) |
+| Agents | Anthropic TypeScript SDK; Claude Opus 5.5; tool runner + structured outputs |
+| MCP | Official MCP TypeScript SDK: in-app MCP server (Streamable HTTP) + MCP client |
+| Database | Postgres (Neon via Vercel Marketplace) + Drizzle ORM |
+| Review fetching | `google-play-scraper`, `app-store-scraper` (npm) |
+| UI | Tailwind CSS + shadcn/ui; agent graph with React Flow |
+
+## 13. Deliverables Checklist
+
+| # | Deliverable | Where |
+|---|---|---|
+| D1 | **Working prototype link** (Vercel URL) + optional ≤ 3-min demo video | README |
+| D2 | Weekly product pulse (MD) | Dashboard + download; committed copy in `deliverables/` |
+| D3 | Notes/Doc snippet showing the appended entry | `/pulse-log` + screenshot |
+| D4 | Email draft text / screenshot | `/drafts` + screenshot |
+| D5 | Reviews CSV sample | `/reviews` export; committed copy in `deliverables/` |
+| D6 | Source list (4–6 URLs) | Run page + README |
+| D7 | README: how to run, **where MCP approval happens**, **what fee issue was identified** | `README.md` |
+
+## 14. Success Metrics
+
+| Metric | Target |
+|---|---|
+| Format compliance (all §10 checks pass after ≤ 2 revisions) | 100% |
+| Quote fidelity (verbatim match) | 100% |
+| Fee-issue relevance (a human agrees the evidence reviews are about that fee) | ≥ 80% |
+| Theme quality (human rates labels "distinct and accurate") | ≥ 4/5 |
+| Explainer factual accuracy against cited sources | 100% (manual check) |
+| MCP actions without approval | 0 |
+| Emails sent | 0 (no send capability exists) |
+| Scheduled runs that complete (to the approval step) | ≥ 95% |
+| Mentor can understand the workflow from the live view without help | Qualitative, from mentor feedback |
+
+## 15. Demo Script (≤ 3 min)
+
+1. **(0:00–0:20)** Open the public URL: dashboard with the latest pulse and next scheduled run.
+2. **(0:20–1:20)** Click **Run now** and watch the **Live Workflow view**: Collector fetches reviews; Theme Analyst and Fee Investigator work in parallel (tool calls visible); Quote Curator verifies quotes; writers draft; QA Critic sends one revision back.
+3. **(1:20–1:50)** The run pauses at **Awaiting approval**. Open the approval page and show the exact MCP payloads.
+4. **(1:50–2:30)** Edit one line, approve the doc, then approve the email. The MCP Tool-Call Log shows the requests and responses.
+5. **(2:30–2:50)** Open the Pulse Log (appended entry) and Email Drafts ("Draft, not sent").
+6. **(2:50–3:00)** Recap: weekly schedule, identified fee issue, sources.
+
+## 16. Risks & Mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Review scrapers break or are rate-limited | No fresh data | Continue on stored reviews; CSV upload fallback; seed data committed |
+| App-store terms of service | Compliance | Public reviews only, low volume, weekly, for education and prototyping; no redistribution beyond the sample |
+| LLM invents quotes or numbers | Loss of credibility | Verbatim check in code; counts in code; QA Critic + validators |
+| Fee explainer has outdated amounts | Misinforms | Official sources fetched at run time; "Last checked"; manual check at approval |
+| No clear fee confusion in the week's data | Step 3 can't be grounded | Run stops before approval with a clear status; never makes up a fee |
+| A run exceeds serverless time limits | Run fails mid-way | Durable workflow steps, each well under the limit; resumable |
+| A public URL invites abuse (expensive runs) | Cost | Admin passcode for Run now; daily cap on runs; spend shown per run |
+| Prompt injection inside reviews | Bad actions | Agents have no side-effect tools; MCP runs only from approved payloads; reviews treated as data |
+| Accidental email send | Comms incident | No send tool exists; drafts stored in-app only |
+
+## 17. Assumptions
+
+- The product is **Groww** (carried over from Milestone 4).
+- Public reviews can be fetched weekly, or seeded by CSV if not.
+- The app runs on Vercel with a Postgres database and an Anthropic API key configured.
+- Simulated doc and email targets behind a real MCP server and real MCP calls meet the brief (§2.1).
+
+## 18. Decisions & Open Questions
+
+**Decided**
+1. Doc target: in-app **Pulse Log** via MCP (Google Docs is a v2 option).
+2. Approval UI: **web page** in the app (no Streamlit, no CLI).
+3. Email: in-app **drafts only**, sent to placeholder team aliases; no sending.
+4. Stack: **Next.js + TypeScript on Vercel (Hobby plan)**.
+5. Review sources: **both Play Store and App Store**.
+6. Schedule: **Monday 09:00 IST** (on Hobby, Vercel cron may fire at any point within that hour).
+
+**Open**
+1. Week-over-week deltas on the dashboard once several runs exist (v2)?
+
+## 19. Milestones
+
+| # | Milestone | Exit criteria |
+|---|---|---|
+| M1 | Skeleton deployed | Next.js app on Vercel, DB connected, admin passcode, `/about` page live |
+| M2 | Collection | Weekly cron + Run now; reviews fetched, deduped, PII-scrubbed; CSV import/export |
+| M3 | Agents | All agents produce valid structured outputs; validators pass on sample data |
+| M4 | Live workflow view | Graph + timeline update live; replay of past runs |
+| M5 | Approval + MCP | Approval page; MCP server + client; Pulse Log and Drafts pages; tool-call log |
+| M6 | Hardening | Rate limits, error states, accessibility pass, cost display |
+| M7 | Deliverables | README, screenshots, demo video, committed deliverable copies, mentor link shared |
+
+## 20. Future Enhancements (v2+)
+
+- Point the MCP tools at real Google Docs and Gmail (drafts only).
+- Week-over-week trend deltas and theme drift alerts.
+- Slack MCP tool to post the approved pulse to a channel.
+- Email or Slack notification when a run is waiting for approval.
+- Multiple fee issues ranked, with a growing explainer library.
