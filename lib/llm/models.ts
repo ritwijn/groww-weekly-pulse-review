@@ -61,7 +61,11 @@ export function providerOptionsFor(
       return {
         anthropic: {
           effort: settings.effort,
+          // Summarized reasoning feeds the "thinking" lines in the live workflow view.
           thinking: { type: "adaptive", display: "summarized" },
+          // If a safety classifier declines a turn, the API retries it on a fallback model server-side.
+          // (Haiku 5.5 has no server-side fallback.)
+          ...(settings.model.includes("haiku") ? {} : { fallbacks: "default" }),
         },
       };
   }

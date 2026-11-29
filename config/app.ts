@@ -68,13 +68,21 @@ const mistralAgent: AgentSettings = {
   maxIterations: 12,
 };
 /** Kept as alternatives; switch an agent by pointing it at one of these. */
-export const alternatives = { gptOss120, qwen, gptOss20 };
+export const alternatives = { mistralAgent, gptOss120, qwen, gptOss20 };
 
-/** Optional per-agent override; requires ANTHROPIC_API_KEY. */
-export const claude = { provider: "anthropic", model: "claude-opus-5-5" } as const satisfies Pick<
-  ModelSettings,
-  "provider" | "model"
->;
+/**
+ * Default: Claude Opus 5.5 through the Anthropic API (its own key and workspace spend limit,
+ * separate from any claude.ai account). Cheaper alternatives are a one-line change here,
+ * e.g. model "claude-sonnet-5-5" or "claude-haiku-5-5".
+ */
+const claudeAgent: AgentSettings = {
+  provider: "anthropic",
+  model: "claude-opus-5-5",
+  effort: "high",
+  // Adaptive thinking counts toward the output cap, so leave room for reasoning plus the answer.
+  maxOutputTokens: 16_000,
+  maxIterations: 12,
+};
 
 export const appConfig = {
   appName: "Groww Weekly Pulse",
@@ -100,7 +108,7 @@ export const appConfig = {
     maxQuoteWords: 40,
     minFeeMentions: 5,
     /** Small batches keep each classification request well under free-tier tokens-per-minute limits. */
-    classifyBatchSize: 30,
+    classifyBatchSize: 50,
     /** Free-tier budget: classify at most this many reviews per run (stratified sample beyond it). */
     maxReviewsToClassify: 1500,
     otherBucketMaxShare: 0.15,
@@ -150,17 +158,17 @@ export const appConfig = {
   ],
 
   agents: {
-    "theme-analyst": mistralAgent,
-    "fee-investigator": mistralAgent,
-    "quote-curator": mistralAgent,
-    "pulse-writer": mistralAgent,
-    "explainer-writer": mistralAgent,
-    "qa-critic": mistralAgent,
-    publisher: mistralAgent,
+    "theme-analyst": claudeAgent,
+    "fee-investigator": claudeAgent,
+    "quote-curator": { ...claudeAgent, effort: "medium" },
+    "pulse-writer": claudeAgent,
+    "explainer-writer": claudeAgent,
+    "qa-critic": claudeAgent,
+    publisher: { ...claudeAgent, effort: "medium" },
   } satisfies Record<AgentId, AgentSettings>,
 
   /** Separate Groq model = separate rate-limit bucket from the agents. */
-  classification: { provider: "mistral", model: "mistral-small-latest", effort: "low", maxOutputTokens: 3000 } satisfies ModelSettings,
+  classification: { provider: "anthropic", model: "claude-opus-5-5", effort: "low", maxOutputTokens: 8000 } satisfies ModelSettings,
 
   limits: {
     runTokenBudget: 1_500_000,

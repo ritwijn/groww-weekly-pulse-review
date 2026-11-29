@@ -36,6 +36,21 @@ describe("stateFromHeaders", () => {
     expect(s.requestsResetAt?.toISOString()).toBe("2026-11-30T10:01:26.400Z");
   });
 
+  it("reads Anthropic rate-limit headers", () => {
+    const s = stateFromHeaders(
+      {
+        "anthropic-ratelimit-input-tokens-remaining": "25000",
+        "anthropic-ratelimit-input-tokens-reset": "2026-11-30T10:00:20Z",
+        "anthropic-ratelimit-requests-remaining": "49",
+        "anthropic-ratelimit-requests-reset": "2026-11-30T10:01:00Z",
+      },
+      now,
+    );
+    expect(s.remainingTokens).toBe(25000);
+    expect(s.tokensResetAt?.toISOString()).toBe("2026-11-30T10:00:20.000Z");
+    expect(s.remainingRequests).toBe(49);
+  });
+
   it("turns retry-after into a block", () => {
     expect(stateFromHeaders({ "retry-after": "17" }, now).blockedUntil?.toISOString()).toBe("2026-11-30T10:00:17.000Z");
   });

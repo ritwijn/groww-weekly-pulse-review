@@ -56,6 +56,20 @@ export function stateFromHeaders(headers: Record<string, string> | undefined, no
     update.remainingRequests = num(h["x-ratelimit-remaining-requests"]);
     update.requestsResetAt = at(parseDuration(h["x-ratelimit-reset-requests"]));
   }
+  // Anthropic: anthropic-ratelimit-{requests,tokens,input-tokens}-{remaining,reset}, resets as RFC 3339 times.
+  const isoReset = (v: string | undefined) => {
+    const t = v ? Date.parse(v) : NaN;
+    return Number.isFinite(t) ? new Date(t) : null;
+  };
+  if ("anthropic-ratelimit-input-tokens-remaining" in h || "anthropic-ratelimit-tokens-remaining" in h) {
+    const remaining = num(h["anthropic-ratelimit-input-tokens-remaining"] ?? h["anthropic-ratelimit-tokens-remaining"]);
+    update.remainingTokens = remaining;
+    update.tokensResetAt = isoReset(h["anthropic-ratelimit-input-tokens-reset"] ?? h["anthropic-ratelimit-tokens-reset"]);
+  }
+  if ("anthropic-ratelimit-requests-remaining" in h) {
+    update.remainingRequests = num(h["anthropic-ratelimit-requests-remaining"]);
+    update.requestsResetAt = isoReset(h["anthropic-ratelimit-requests-reset"]);
+  }
   const retryAfter = parseDuration(h["retry-after"]);
   if (retryAfter !== null) update.blockedUntil = at(retryAfter);
   return update;
