@@ -367,10 +367,10 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | Scheduling | Vercel Cron Jobs (weekly) + admin "Run now" |
 | Durable orchestration | Vercel Workflow (durable steps with a human-approval pause) |
 | Agents | Vercel AI SDK with **Groq** (free tier; `openai/gpt-oss-120b` for agents, `openai/gpt-oss-20b` for classification). **Claude** available per agent by config once an Anthropic key is added. |
-| MCP | Official MCP TypeScript SDK: in-app MCP server (Streamable HTTP) + MCP client |
+| MCP | Official MCP TypeScript SDK v2 (`@modelcontextprotocol/server` + `/client`): in-app MCP server (Streamable HTTP) + MCP client |
 | Database | Postgres (Neon via Vercel Marketplace) + Drizzle ORM |
 | Review fetching | `google-play-scraper`, `app-store-scraper` (npm) |
-| UI | Tailwind CSS + shadcn/ui; agent graph with React Flow |
+| UI | Tailwind CSS + shadcn/ui (Base UI); agent graph drawn with plain CSS (no graph library) |
 
 ## 13. Deliverables Checklist
 

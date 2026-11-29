@@ -214,9 +214,9 @@ Ranking (code): `score = share × (1 + neg_share) × recency_weight`, top 3 `[RI
 
 | Aspect | Design |
 |---|---|
-| Server | Route handler `app/api/mcp/route.ts` using the official MCP TypeScript SDK (Streamable HTTP, stateless mode). Registers **exactly two tools**, with Zod input schemas matching PRD §9.2 and §9.3. |
+| Server | Route handler `app/api/mcp/route.ts` using the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `createMcpHandler` with a per-request `McpServer`). Registers **exactly two tools**, with Zod input schemas matching PRD §9.2 and §9.3. |
 | Auth | Requires `Authorization: Bearer ${MCP_INTERNAL_TOKEN}`. Only the server-side MCP client has the token; it's never sent to the browser `[MCP-8]`. |
-| Client | `lib/mcp/client.ts` connects per call, runs `tools/list` (logged, and asserts no unexpected tools), then `tools/call`. 30 s timeout. |
+| Client | `lib/mcp/client.ts` (`@modelcontextprotocol/client`, Streamable HTTP) connects per call, runs `tools/list` (logged; fails closed unless the list is exactly the two tools), then `tools/call`. 30 s timeout. |
 | `append_to_doc` | Inserts a row in `doc_entries` (append-only; unique `(week_of)` unless `allow_duplicate: true`, set only after the operator confirms `[MCP-4]`). Returns `{ entry_id, url: "/pulse-log#<week>" }`. |
 | `create_email_draft` | Inserts a row in `email_drafts` with `status = 'draft'`. **There is no send tool, route or status transition.** Returns `{ draft_id, url: "/drafts/<id>" }`. |
 | Logging | The client logs every request and response (`mcp_calls` table) → MCP Tool-Call Log on the run page `[MCP-7]`. |
@@ -253,7 +253,7 @@ TypeScript types are generated from the Zod schemas in `lib/schemas.ts`. One sch
 
 | Element | Source | Notes |
 |---|---|---|
-| Agent graph (React Flow) | Static graph definition + latest `agent_events` per agent | Node badge: idle / running / waiting / done / failed (text + color). Agents vs. tool steps styled differently `[AG-8]`. Edges light up on handoff. |
+| Agent graph (CSS columns; no graph library) | Static graph definition (`components/workflow/graph-model.ts`) folded over `agent_events` | Node badge: idle / running / waiting / done / failed (text + color). Agents vs. tool steps styled differently `[AG-8]`. Edges light up on handoff. |
 | Timeline | `agent_events` ordered by `seq` | Thinking summaries, tool calls (expandable input/output JSON, truncated with "show more"), outputs, QA revisions |
 | Agent card | `llm_usage` + events | Model, tokens, duration, cost `[AG-7]` |
 | Approval banner | `run.state = AWAITING_APPROVAL` | Plain status line (§8.1) + link to the approval page |

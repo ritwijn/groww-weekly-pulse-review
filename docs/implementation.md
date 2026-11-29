@@ -14,6 +14,19 @@ This is the build plan: what to build, in what order, which files each step touc
 
 ---
 
+## Build Status (2026-11-30)
+
+| Phase | Status |
+|---|---|
+| P0–P2 | Done; merged to `main` and live |
+| P3 Agent runtime | Done (branch `agents-workflow`); real-Groq smoke test pending the API key |
+| P4 Agents & validators | Done; first real run pending the API key |
+| P5 Orchestration | Done (Vercel Workflow); end-to-end run pending the API key |
+| P6 Live workflow view | Done |
+| P7 Approval + MCP | Done; MCP round trip verified locally over HTTP |
+| P8 Hardening | Done (headers, guard tests, route checks) |
+| P9 Deliverables | README written; screenshots, CSV/pulse copies and demo after the first real run |
+
 ## 0. Phase Overview
 
 | Phase | Outcome | PRD milestone | Depends on |
@@ -386,10 +399,10 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 | `papaparse` | CSV reading (seed loader) and writing (downloads) | P2 |
 | `ai`, `@ai-sdk/groq`, `@ai-sdk/anthropic` | Model layer (Groq default, Claude optional) | P3 |
 | `zod-to-json-schema` (only if the Zod version lacks built-in JSON Schema) | Structured outputs | P3 |
-| `workflow` (Vercel Workflow DevKit; confirm the package name in P0) | Orchestration | P5 |
-| `@xyflow/react` | Workflow graph | P6 |
-| `react-markdown`, `rehype-sanitize` | Safe Markdown | P6 |
-| `@modelcontextprotocol/sdk` | MCP server and client | P7 |
+| `workflow` 5.x (Vercel Workflow) | Orchestration | P5 |
+| (none) | Workflow graph is plain CSS; React Flow wasn't needed | P6 |
+| `react-markdown` | Safe Markdown (never renders raw HTML, so no sanitizer needed) | P6 |
+| `@modelcontextprotocol/server`, `@modelcontextprotocol/client` (v2) | MCP server and client | P7 |
 | `vitest`, `@playwright/test`, `@axe-core/playwright` | Tests | P1+ |
 
 Check every new dependency's maintenance status and run `npm audit` on it before adding (per `code-quality.md`).
