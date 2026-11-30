@@ -34,7 +34,7 @@ export default function RunPage({ params, searchParams }: PageProps<"/runs/[id]"
 
 async function RunDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
-  const autoplay = (await searchParams).replay === "1";
+  const autoplay = (await searchParams).play === "1";
   if (!z.string().uuid().safeParse(id).success) notFound();
   const detail = await getRunDetail(id);
   if (!detail) notFound();
@@ -57,6 +57,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Execution trace · #{run.id.slice(0, 8)}</h1>
+          {!autoplay && (
           <div className="mt-2">
             <RunStatus
               state={run.state as RunStateName}
@@ -67,6 +68,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
               trigger={run.trigger}
             />
           </div>
+          )}
         </div>
         {(run.state === "AWAITING_APPROVAL" || proposals.doc || proposals.email) && (
           <Link href={`/runs/${id}/approve`} className={buttonVariants({ className: "bg-gate text-amber-950 hover:bg-amber-400" })}>

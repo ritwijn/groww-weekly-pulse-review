@@ -17,7 +17,7 @@ Every Monday at 09:00 IST (or when an admin clicks **Run now**), a team of AI ag
 7. **Proposes** two MCP actions (a Pulse Log entry and an email draft) and **waits for an admin to approve each one**.
 8. After approval, the app's **MCP client calls the app's MCP server**, which appends to the Pulse Log and saves an email draft. **No email is ever sent.**
 
-Mentors can watch the agents work live on each run's page, and replay finished runs.
+Mentors can watch the agents work on each run's page. **Run now** starts a real run only for an admin (passcode); without the passcode it plays the latest stored run, so visitors never spend LLM tokens.
 
 ## Where approval happens
 

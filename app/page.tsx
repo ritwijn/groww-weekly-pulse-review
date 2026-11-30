@@ -156,8 +156,8 @@ async function Dashboard() {
             <p className="mt-1 text-sm text-slate-600">Latest run, step by step. Click any step for its live trace.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/watch" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
-              <Film className="size-4" aria-hidden /> Watch the agents work (replay)
+            <Link href="/run" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
+              <Film className="size-4" aria-hidden /> Run the agents
             </Link>
             <Link href="/pulse-log" className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100">
               <FileText className="size-4" aria-hidden /> Pulse Log

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Film, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
+import { Check, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -127,7 +127,7 @@ export function LiveWorkflow({
           type="button"
           onClick={togglePlay}
           disabled={active || events.length === 0}
-          aria-label={isPlaying ? "Pause replay" : "Replay run"}
+          aria-label={isPlaying ? "Pause" : "Play the run"}
           className="grid size-11 place-items-center rounded-xl bg-emerald-brand text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] disabled:opacity-40"
         >
           {isPlaying ? (
@@ -140,7 +140,7 @@ export function LiveWorkflow({
         </button>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
           <span aria-hidden className={cn("size-2 rounded-full", active ? "bg-red-500 animate-pulse-dot" : replaying ? "bg-agent animate-pulse-dot" : "bg-slate-400")} />
-          {active ? "LIVE" : replaying ? "REPLAY · no new AI calls" : "RECORDED"}
+          {active ? "LIVE" : replaying ? "RUNNING" : "RUN COMPLETE"}
         </span>
         <span className="font-mono text-sm text-ink" aria-live="polite">
           {position} / {events.length} events
@@ -172,13 +172,6 @@ export function LiveWorkflow({
           ))}
         </div>
       </div>
-
-      {autoplay && !active && (
-        <p className="flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 ring-1 ring-indigo-100">
-          <Film className="size-4" aria-hidden />
-          You&rsquo;re watching a replay of this real run&rsquo;s recorded events at real pace (compressed). No new AI calls are made.
-        </p>
-      )}
 
       <Topology states={states} models={models} approveHref={approveHref} onOpen={setOpenNode} />
       <Timeline events={visible} />
