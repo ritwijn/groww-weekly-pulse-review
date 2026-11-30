@@ -8,8 +8,10 @@ import { latestProposals } from "@/lib/proposals";
 
 const { runs, llmUsage, mcpCalls, approvals, proposals, artifacts, docEntries, emailDrafts } = schema;
 
-export async function listRuns(limit = 50) {
-  const rows = await db().select().from(runs).orderBy(desc(runs.startedAt)).limit(limit);
+/** Runs, newest first. `visitor` hides failed runs and local test runs. */
+export async function listRuns(limit = 50, { visitor = false }: { visitor?: boolean } = {}) {
+  const all = await db().select().from(runs).orderBy(desc(runs.startedAt)).limit(visitor ? limit * 3 : limit);
+  const rows = visitor ? all.filter((r) => r.trigger !== "local" && r.state !== "FAILED" && r.state !== "NEEDS_ATTENTION").slice(0, limit) : all;
   const fee = await db()
     .select({ runId: artifacts.runId, json: artifacts.json })
     .from(artifacts)

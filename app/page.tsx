@@ -1,14 +1,15 @@
-import { ArrowRight, FileText, Lightbulb } from "lucide-react";
+import { ArrowRight, FileText, Lightbulb, Mail } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import { CopyButton, DownloadButton } from "@/components/copy-button";
 import { ExplainerView } from "@/components/explainer-view";
 import { HeaderRunNow } from "@/components/header-run-now";
 import { Panel, Pill } from "@/components/kit";
 import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
-import { type WeekStep, WeekSteps } from "@/components/week-steps";
+import { DataSummary } from "@/components/data-summary";
+import { STEP_INTROS, STEP_TITLES, type WeekStep, WeekSteps } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { isAdmin } from "@/lib/auth/session";
@@ -29,33 +30,94 @@ const fmtDuration = (ms: number) => {
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 };
 
-const STEP_TITLES = ["Collect reviews", "Find themes", "Write the update", "Approve & save"];
-const STEP_INTROS = ["Play Store and App Store", "Up to 5 themes, top 3 ranked", "Pulse and fee explainer", "Pulse Log and email draft"];
+const trayLink =
+  "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-50 px-6 text-[15px] font-semibold text-emerald-900 transition-colors hover:bg-emerald-100";
+
+/** Big centred title, the four-step card, and the main actions in a pill tray. */
+function Hero({
+  title,
+  subtitle,
+  steps,
+  actions,
+  footnote,
+}: {
+  title: string;
+  subtitle: string;
+  steps: WeekStep[];
+  actions: ReactNode;
+  footnote?: ReactNode;
+}) {
+  return (
+    <section className="pt-6 pb-2 text-center sm:pt-10">
+      <h1 className="font-heading text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{title}</h1>
+      <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-slate-600">{subtitle}</p>
+      <WeekSteps steps={steps} className="mt-8" />
+      <div className="mx-auto mt-4 flex w-full max-w-2xl gap-2 rounded-full bg-white p-1.5 shadow-raised ring-1 ring-black/[0.06]">
+        {actions}
+      </div>
+      {footnote}
+      <Suspense fallback={null}>
+        <DataSummary />
+      </Suspense>
+    </section>
+  );
+}
+
+const OUTPUTS = [
+  {
+    icon: FileText,
+    title: "Weekly pulse",
+    text: "Top 3 themes, 3 real user quotes and 3 action ideas, in under 250 words.",
+  },
+  {
+    icon: Lightbulb,
+    title: "Fee explainer",
+    text: "The fee users misunderstand most, in up to 6 facts backed by 2 official sources.",
+  },
+  {
+    icon: Mail,
+    title: "Team update",
+    text: "A Google Doc entry and an email draft, saved only after approval.",
+  },
+];
 
 /** Visitors see the steps and Run now; the results appear at the end of the run they start. */
 function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
   return (
-    <section className="rounded-3xl border border-line bg-white px-6 py-12 shadow-card sm:px-10">
-      <div className="mx-auto max-w-3xl text-center">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Groww Weekly Pulse</h1>
-        <p className="mt-2 text-slate-600">AI agents read Groww app reviews, find the top issues, explain the most confusing fee, and draft the weekly team update.</p>
-      </div>
-      <div className="mx-auto mt-10 max-w-4xl">
-        <WeekSteps steps={STEP_TITLES.map((title, i) => ({ title, detail: STEP_INTROS[i], state: "todo" as const }))} />
-      </div>
-      <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-        {hasRun ? (
-          <Suspense fallback={null}>
-            <HeaderRunNow large />
-          </Suspense>
-        ) : (
-          <p className="text-sm text-slate-600">The first run starts {appConfig.schedule.label}.</p>
-        )}
-        <Link href="/about" className="inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-50">
-          How it works
-        </Link>
-      </div>
-    </section>
+    <div className="space-y-12 pb-6">
+      <Hero
+        title="Groww Weekly Pulse"
+        subtitle="Read Groww app reviews, spot the top issues, explain the most confusing fee, and draft the weekly team update."
+        steps={STEP_TITLES.map((title, i) => ({ title, detail: STEP_INTROS[i], state: "todo" as const }))}
+        actions={
+          <>
+            {hasRun ? (
+              <Suspense fallback={null}>
+                <HeaderRunNow large />
+              </Suspense>
+            ) : (
+              <span className="inline-flex h-12 flex-1 items-center justify-center text-sm text-slate-600">
+                First run {appConfig.schedule.label}
+              </span>
+            )}
+            <Link href="/about" className={trayLink}>
+              How it works
+            </Link>
+          </>
+        }
+      />
+      <section aria-label="What you get" className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
+        {OUTPUTS.map(({ icon: Icon, title, text }) => (
+          <div key={title} className="rounded-[22px] bg-white p-5 shadow-card ring-1 ring-black/[0.04]">
+            <span className="grid size-10 place-items-center rounded-full bg-emerald-50 text-emerald-deep">
+              <Icon className="size-5" aria-hidden />
+            </span>
+            <p className="mt-3 font-heading text-base font-semibold text-ink">{title}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{text}</p>
+          </div>
+        ))}
+      </section>
+    </div>
   );
 }
 
@@ -88,41 +150,50 @@ async function Dashboard() {
   const failed = state === "FAILED" || state === "NEEDS_ATTENTION";
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-3xl border border-line bg-white px-6 py-8 shadow-card sm:px-10">
-        <div className="mx-auto max-w-3xl text-center">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight text-ink sm:text-4xl">This week&rsquo;s pulse</h1>
-          <p className="mt-2 text-slate-600">Groww reviews turned into top issues, a fee explainer, and a team update.</p>
-        </div>
-        <div className="mx-auto mt-8 max-w-4xl">
-          <WeekSteps steps={steps} />
-        </div>
-        {failed && (
-          <div className="mx-auto mt-6 max-w-3xl">
-            <RunStatus state={state} error={run.error} doc={latest.proposals.doc?.status} email={latest.proposals.email?.status} trigger={run.trigger} />
-          </div>
-        )}
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          {waiting ? (
-            <Link
-              href={`/runs/${run.id}/approve`}
-              className="inline-flex items-center gap-2 rounded-xl bg-gate px-5 py-2.5 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-400"
-            >
-              Review &amp; approve <ArrowRight className="size-4" aria-hidden />
+    <div className="space-y-10">
+      <Hero
+        title="This week’s pulse"
+        subtitle="Groww reviews turned into top issues, a fee explainer, and the weekly team update."
+        steps={steps}
+        actions={
+          <>
+            {waiting ? (
+              <Link
+                href={`/runs/${run.id}/approve`}
+                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gate px-6 text-[15px] font-semibold text-amber-950 hover:bg-amber-400"
+              >
+                Review &amp; approve <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            ) : (
+              <Suspense fallback={null}>
+                <HeaderRunNow large />
+              </Suspense>
+            )}
+            <Link href={`/runs/${run.id}`} className={trayLink}>
+              See how the agents worked
             </Link>
-          ) : (
-            <Suspense fallback={null}>
-              <HeaderRunNow large />
-            </Suspense>
-          )}
-          <Link href={`/runs/${run.id}`} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-50">
-            See how the agents worked
-          </Link>
-        </div>
-        <p className="mt-4 text-center font-mono text-[11px] text-slate-500">
-          {run.trigger === "cron" ? "Weekly run" : "Run"} {formatDateTimeIst(run.startedAt)} · {fmtDuration(latest.workMs)} · ${latest.usage.costUsd.toFixed(2)}
-        </p>
-      </section>
+          </>
+        }
+        footnote={
+          <>
+            {failed && (
+              <div className="mx-auto mt-5 max-w-2xl text-left">
+                <RunStatus
+                  state={state}
+                  error={run.error}
+                  doc={latest.proposals.doc?.status}
+                  email={latest.proposals.email?.status}
+                  trigger={run.trigger}
+                />
+              </div>
+            )}
+            <p className="mt-4 font-mono text-[11px] text-slate-500">
+              Last run {formatDateTimeIst(run.startedAt)} · {fmtDuration(latest.workMs)} · $
+              {latest.usage.costUsd.toFixed(2)}
+            </p>
+          </>
+        }
+      />
 
       {shown?.insights && shown.pulse && shown.explainer ? (
         <div className="grid gap-6 xl:grid-cols-12">
@@ -134,14 +205,27 @@ async function Dashboard() {
                   Weekly Product Pulse
                   <Pill tone="emerald">Week of {shown.insights.run_date}</Pill>
                 </h2>
-                {shown.run.id !== run.id && <p className="mt-1 text-sm text-slate-600">From the run on {formatDateTimeIst(shown.run.startedAt)}</p>}
+                {shown.run.id !== run.id && (
+                  <p className="mt-1 text-sm text-slate-600">
+                    From the run on {formatDateTimeIst(shown.run.startedAt)}
+                  </p>
+                )}
               </div>
               <div className="flex gap-2">
                 <CopyButton text={shown.pulse.markdown} label="Copy .md" done="Pulse copied" />
-                <DownloadButton text={shown.pulse.markdown} filename={`weekly-pulse-${shown.insights.run_date}.md`} label="Download" />
+                <DownloadButton
+                  text={shown.pulse.markdown}
+                  filename={`weekly-pulse-${shown.insights.run_date}.md`}
+                  label="Download"
+                />
               </div>
             </div>
-            <PulseView insights={shown.insights} draft={shown.pulse.draft} markdown={shown.pulse.markdown} quotes={shown.quotes} />
+            <PulseView
+              insights={shown.insights}
+              draft={shown.pulse.draft}
+              markdown={shown.pulse.markdown}
+              quotes={shown.quotes}
+            />
           </Panel>
 
           <Panel className="h-fit p-6 xl:col-span-5">
@@ -150,43 +234,83 @@ async function Dashboard() {
                 <Lightbulb className="size-5 text-agent" aria-hidden />
                 <Pill tone="indigo">Fee explainer</Pill>
               </span>
-              <span className="font-mono text-[11px] text-slate-500">{shown.explainer.explainer.bullets.length} bullets</span>
+              <span className="font-mono text-[11px] text-slate-500">
+                {shown.explainer.explainer.bullets.length} bullets
+              </span>
             </div>
             <ExplainerView explainer={shown.explainer.explainer} />
             <div className="mt-5 flex justify-end">
-              <CopyButton text={shown.explainer.markdown} label="Copy snippet for support" done="Support snippet copied" variant="indigo" />
+              <CopyButton
+                text={shown.explainer.markdown}
+                label="Copy snippet for support"
+                done="Support snippet copied"
+                variant="indigo"
+              />
             </div>
           </Panel>
         </div>
       ) : (
-        <Panel className="p-10 text-center text-sm text-slate-600">The first pulse appears once a run finishes its analysis.</Panel>
+        <Panel className="p-10 text-center text-sm text-slate-600">
+          The first pulse appears once a run finishes its analysis.
+        </Panel>
       )}
-
     </div>
   );
 }
 
 type Overview = NonNullable<Awaited<ReturnType<typeof getRunOverview>>>;
 
-const ORDER: Partial<Record<RunStateName, number>> = { QUEUED: 0, COLLECTING: 0, ANALYZING: 1, WRITING: 2, REVIEWING: 2, PUBLISHING: 2, AWAITING_APPROVAL: 3, COMPLETED: 4 };
+const ORDER: Partial<Record<RunStateName, number>> = {
+  QUEUED: 0,
+  COLLECTING: 0,
+  ANALYZING: 1,
+  WRITING: 2,
+  REVIEWING: 2,
+  PUBLISHING: 2,
+  AWAITING_APPROVAL: 3,
+  COMPLETED: 4,
+};
 
 /** Four plain steps for the latest run; details come from the latest run that produced outputs. */
 function weekSteps(state: RunStateName, latest: Overview, shown: Overview | null): WeekStep[] {
   const failed = state === "FAILED" || state === "NEEDS_ATTENTION";
   // Where a failed run stopped: the step after the last artifact it produced.
-  const at = failed ? (latest.pulse ? 3 : latest.insights ? 2 : latest.run.reviewCount ? 1 : 0) : (ORDER[state] ?? 0);
+  const at = failed
+    ? latest.pulse
+      ? 3
+      : latest.insights
+        ? 2
+        : latest.run.reviewCount
+          ? 1
+          : 0
+    : (ORDER[state] ?? 0);
   const ins = shown?.insights;
   const doc = shown?.proposals.doc?.status;
   const email = shown?.proposals.email?.status;
   const detail = [
     ins ? `${formatNumber(ins.review_count)} reviews, both stores` : "Play Store and App Store",
-    ins ? `Top 3 of ${ins.themes.filter((t) => t.kind !== "other").length} themes${ins.sampled ? ` · ${formatNumber(ins.sample_size)} sampled` : ""}` : "Up to 5 themes, top 3 ranked",
-    shown?.pulse && shown.explainer ? `${countWords(shown.pulse.markdown)}-word pulse · ${shown.explainer.explainer.bullets.length}-point fee note` : "Pulse and fee explainer",
+    ins
+      ? `Top 3 of ${ins.themes.filter((t) => t.kind !== "other").length} themes${ins.sampled ? ` · ${formatNumber(ins.sample_size)} sampled` : ""}`
+      : "Up to 5 themes, top 3 ranked",
+    shown?.pulse && shown.explainer
+      ? `${countWords(shown.pulse.markdown)}-word pulse · ${shown.explainer.explainer.bullets.length}-point fee note`
+      : "Pulse and fee explainer",
     doc === "executed" && email === "executed" ? "Logged and drafted" : "Pulse Log and email draft",
   ];
   return STEP_TITLES.map((title, i) => ({
     title,
     detail: detail[i],
-    state: i < at ? "done" : i === at ? (failed ? "failed" : state === "AWAITING_APPROVAL" ? "waiting" : state === "COMPLETED" ? "done" : "active") : "todo",
+    state:
+      i < at
+        ? "done"
+        : i === at
+          ? failed
+            ? "failed"
+            : state === "AWAITING_APPROVAL"
+              ? "waiting"
+              : state === "COMPLETED"
+                ? "done"
+                : "active"
+          : "todo",
   }));
 }

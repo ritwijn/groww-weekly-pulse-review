@@ -93,7 +93,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
       );
     return (
       <>
-        <h1 className="mb-6 font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Running the agents</h1>
+        <h1 className="mb-6 pt-4 text-center font-heading text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Running the agents</h1>
         <PlaybackStage workflow={workflow} approval={approval} results={results} />
       </>
     );

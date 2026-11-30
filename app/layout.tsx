@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
-import { StatusStrip } from "@/components/status-strip";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -29,16 +27,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <div className="sticky top-0 z-40 border-b border-line bg-white/95 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-md">
-          <Suspense fallback={<div className="h-7 border-b border-indigo-100 bg-indigo-50/60" />}>
-            <StatusStrip />
-          </Suspense>
+        <div className="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md">
           <SiteHeader />
         </div>
         <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 sm:px-8">
           {children}
         </main>
-        <footer className="border-t border-line bg-white">
+        <footer>
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 sm:px-8">
             <p>Groww Weekly Pulse · built with public app-store reviews</p>
           </div>

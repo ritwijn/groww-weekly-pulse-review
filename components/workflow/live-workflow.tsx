@@ -4,7 +4,7 @@ import { Check, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { APPROVAL_CONTINUE_EVENT, APPROVAL_GATE_EVENT, PLAYBACK_END_EVENT } from "@/components/playback-events";
+import { APPROVAL_CONTINUE_EVENT, APPROVAL_GATE_EVENT, PLAYBACK_END_EVENT, PLAYBACK_STEP_EVENT } from "@/components/playback-events";
 import {
   AGENT_LABEL,
   eventsFor,
@@ -128,6 +128,12 @@ export function LiveWorkflow({
   const position = replayAt ?? events.length;
   const visible = useMemo(() => events.slice(0, position), [events, position]);
   const states = useMemo(() => nodeStates(visible), [visible]);
+  // Which of the four plain steps the playback is in, for the stepper above the graph.
+  const step = useMemo(() => stepFor(states, atGate), [states, atGate]);
+  useEffect(() => {
+    if (autoplay) window.dispatchEvent(new CustomEvent(PLAYBACK_STEP_EVENT, { detail: step }));
+  }, [autoplay, step]);
+
   const models = useMemo(() => {
     const m: Record<string, string> = {};
     for (const e of events) if (e.type === "agent.started" && e.payload.model) m[e.agentId] = String(e.payload.model).split("/").pop()!;
@@ -145,13 +151,13 @@ export function LiveWorkflow({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-card">
+      <div className="flex flex-wrap items-center gap-4 rounded-[28px] bg-white p-2 pr-4 shadow-card ring-1 ring-black/[0.04] sm:rounded-full">
         <button
           type="button"
           onClick={togglePlay}
           disabled={active || events.length === 0}
           aria-label={isPlaying ? "Pause" : "Play the run"}
-          className="grid size-11 place-items-center rounded-xl bg-emerald-brand text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] disabled:opacity-40"
+          className="grid size-11 place-items-center rounded-full bg-emerald-brand text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] disabled:opacity-40"
         >
           {isPlaying ? (
             <Pause className="size-5" aria-hidden />
@@ -178,17 +184,18 @@ export function LiveWorkflow({
             setPlaying(false);
             setReplayAt(Number(e.target.value));
           }}
-          aria-label="Replay position"
-          className="h-1.5 min-w-40 flex-1 cursor-pointer accent-[#00b386] disabled:cursor-default"
+          aria-label="Playback position"
+          style={{ background: `linear-gradient(to right, #00b386 ${events.length ? (position / events.length) * 100 : 0}%, #e2e8f0 0)` }}
+          className="h-1.5 min-w-40 flex-1 cursor-pointer appearance-none rounded-full disabled:cursor-default [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:shadow-[0_0_0_4px_rgba(0,179,134,0.18)]"
         />
-        <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs" role="group" aria-label="Replay speed">
+        <div className="flex rounded-full bg-slate-100 p-0.5 text-xs" role="group" aria-label="Playback speed">
           {[1, 2, 4].map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setSpeed(s)}
               aria-pressed={speed === s}
-              className={cn("rounded-md px-2.5 py-1 font-semibold", speed === s ? "bg-white text-ink shadow-sm" : "text-slate-500")}
+              className={cn("rounded-full px-2.5 py-1 font-semibold", speed === s ? "bg-white text-ink shadow-sm" : "text-slate-500")}
             >
               {s}×
             </button>
@@ -203,6 +210,17 @@ export function LiveWorkflow({
       )}
     </div>
   );
+}
+
+/** Maps node states to the four steps: collect, find themes, write, approve (4 = all done). */
+function stepFor(states: Record<string, NodeState>, atGate: boolean): number {
+  const st = (id: string) => states[id]?.status;
+  const started = (...ids: string[]) => ids.some((id) => st(id) === "running" || st(id) === "done" || st(id) === "waiting");
+  if (st("mcp-executor") === "done" && !atGate) return 4;
+  if (atGate || started("admin", "mcp-executor")) return 3;
+  if (started("pulse-writer", "explainer-writer", "qa-critic", "publisher")) return 2;
+  if (started("theme-analyst", "fee-investigator", "classifier", "quote-curator")) return 1;
+  return 0;
 }
 
 /* ---------- Topology ---------- */
@@ -318,7 +336,7 @@ function Topology({
   const branchReady = (last: string): LinkState => (st(last) === "done" ? "done" : st(last) === "failed" ? "failed" : "idle");
 
   return (
-    <section aria-label="Agent graph" className="rounded-2xl border border-line bg-white p-6 shadow-card">
+    <section aria-label="Agent graph" className="rounded-[22px] bg-white ring-1 ring-black/[0.04] p-6 shadow-card">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 font-heading text-lg font-semibold text-ink">
@@ -391,7 +409,7 @@ function Topology({
               </div>
             </div>
             {approveHref && gate.status === "waiting" && (
-              <Link href={approveHref} onClick={(e) => e.stopPropagation()} className="rounded-lg bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
+              <Link href={approveHref} onClick={(e) => e.stopPropagation()} className="rounded-full bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
                 Review &amp; approve
               </Link>
             )}
@@ -512,7 +530,7 @@ function Timeline({ events }: { events: LiveEvent[] }) {
   const hidden = showAll ? 0 : Math.max(0, events.length - TIMELINE_PREVIEW);
   const shown = (hidden ? events.slice(-TIMELINE_PREVIEW) : events).slice().reverse();
   return (
-    <section aria-label="Timeline" className="rounded-2xl border border-line bg-white shadow-card">
+    <section aria-label="Timeline" className="rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-card">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
           Live event timeline

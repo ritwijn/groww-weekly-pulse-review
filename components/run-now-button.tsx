@@ -39,8 +39,8 @@ export function RunNowButton({ isAdmin, compact, lastCostUsd }: { isAdmin: boole
       disabled={pending}
       onClick={start}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-3.5 py-1.5 text-xs font-semibold text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-        !compact && "rounded-xl px-5 py-2.5 text-sm",
+        "inline-flex items-center gap-1.5 rounded-full bg-emerald-brand px-3.5 py-1.5 text-xs font-semibold text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        !compact && "h-12 w-full flex-1 justify-center px-6 text-[15px]",
       )}
     >
       <Play className="size-4" aria-hidden />

@@ -5,18 +5,20 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-const links = [
-  { href: "/", label: "Dashboard" },
-  { href: "/runs", label: "Runs & Workflows" },
-  { href: "/approve", label: "Approval Gate", badge: true },
-  { href: "/pulse-log", label: "Pulse Log" },
-  { href: "/drafts", label: "Email Drafts" },
-  { href: "/reviews", label: "Reviews Data" },
+const allLinks = [
+  { href: "/", label: "Home" },
+  { href: "/runs", label: "Runs" },
+  { href: "/approve", label: "Approval", badge: true, adminOnly: true },
+  { href: "/pulse-log", label: "Pulse Log", adminOnly: true },
+  { href: "/drafts", label: "Drafts", adminOnly: true },
+  { href: "/reviews", label: "Reviews" },
   { href: "/about", label: "How it works" },
 ];
+/** Visitors get a short menu; pages that show results ahead of a run are for admins. */
+const linksFor = (admin: boolean) => allLinks.filter((l) => admin || !l.adminOnly);
 
 const base =
-  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold tracking-[0.02em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function isActive(href: string, pathname: string) {
   if (href === "/") return pathname === "/";
@@ -25,8 +27,9 @@ function isActive(href: string, pathname: string) {
   return pathname.startsWith(href);
 }
 
-export function NavLinks({ badge }: { badge?: ReactNode }) {
+export function NavLinks({ badge, admin = false }: { badge?: ReactNode; admin?: boolean }) {
   const pathname = usePathname();
+  const links = linksFor(admin);
   return (
     <nav aria-label="Main" className="hidden lg:block">
       <ul className="flex items-center gap-0.5">
@@ -37,7 +40,7 @@ export function NavLinks({ badge }: { badge?: ReactNode }) {
               <Link
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={cn(base, active ? "bg-indigo-50 text-ink shadow-sm ring-1 ring-indigo-100" : "text-slate-600 hover:bg-slate-100 hover:text-ink")}
+                className={cn(base, active ? "bg-emerald-50 text-emerald-900" : "text-slate-600 hover:bg-black/[0.04] hover:text-ink")}
               >
                 {l.label}
                 {l.badge && badge}
@@ -51,7 +54,8 @@ export function NavLinks({ badge }: { badge?: ReactNode }) {
 }
 
 /** Same links without the active highlight (no URL access), used as the Suspense fallback. */
-export function StaticNavLinks() {
+export function StaticNavLinks({ admin = false }: { admin?: boolean }) {
+  const links = linksFor(admin);
   return (
     <nav aria-label="Main" className="hidden lg:block">
       <ul className="flex items-center gap-0.5">
