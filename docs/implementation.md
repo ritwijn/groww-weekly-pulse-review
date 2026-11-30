@@ -26,7 +26,7 @@ This is the build plan: what to build, in what order, which files each step touc
 | P7 Approval + MCP | Done; both MCP actions executed on a real run. Proposals are checked against the MCP input schema before approval (after a 200-char limit rejected a doc entry) |
 | P7b Google targets | Done (optional): MCP tools mirror to a Google Doc and Gmail drafts when `GOOGLE_*` is set |
 | P8 Hardening | Done (headers, guard tests, route checks, Gmail endpoint pinned to drafts.create) |
-| P9 Deliverables | README updated; production migration, first production run, screenshots and demo remaining |
+| P9 Deliverables | Done: production run of 2026-11-30 (`4c2931df`) approved; `deliverables/` holds the pulse, explainer, doc entry, email draft, reviews CSV, sources and screenshots. Demo video optional |
 
 ## 0. Phase Overview
 

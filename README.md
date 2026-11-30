@@ -41,17 +41,21 @@ Agents never hold MCP tools. The Publisher agent can only *queue* proposals; a s
 
 ## Identified fee issue
 
-From the latest completed run (week of 2026-11-30; the About page always shows the current one): **Brokerage vs. statutory charges on trades** (91 mentions). Users think Groww hides brokerage and takes large unexplained amounts per order; the total usually also includes statutory charges (STT, exchange fees, GST, stamp duty) itemised in the contract note.
+**Brokerage vs. the total charged per trade** (91 fee mentions in the 12-week window; production run of 30 Nov 2026). Users think the full amount taken per trade (e.g. ₹110 or ₹200 per order) is Groww's brokerage. That total also includes statutory charges such as STT, exchange fees, GST and stamp duty, which the order screen doesn't show clearly. The About page always shows the latest run's fee issue.
 
 ## Sources
 
-Official pages in the source library (`data/sources.seed.json`, verified 2026-11-30):
+Cited in this week's explainer:
 
 1. https://groww.in/pricing
-2. https://groww.in/help/stocks,-f&o,-ipo-&-mtf/searchable/when-are-dp-charges-levied
-3. https://groww.in/help/stocks,-f&o,-ipo-&-mtf/searchable/are-dp-charges-per-stock-or-per-order
+2. https://groww.in/calculators/brokerage-calculator
+
+Also in the curated source library (`data/sources.seed.json`, verified 2026-11-30):
+
+3. https://groww.in/help/payments-&-withdrawals/payments-charges/apart-from-brokerage--what-fees-am-i-charged--93
 4. https://groww.in/help/stocks,-f&o,-ipo-&-mtf/discoverable/what-are-the-different-charges-mentioned-in-the-report
-5. https://groww.in/help/payments-&-withdrawals/payments-charges/apart-from-brokerage--what-fees-am-i-charged--93
+5. https://groww.in/help/stocks,-f&o,-ipo-&-mtf/searchable/when-are-dp-charges-levied
+6. https://groww.in/help/stocks,-f&o,-ipo-&-mtf/searchable/are-dp-charges-per-stock-or-per-order
 
 The Explainer Writer may also fetch pages from the official-domain allow-list (`groww.in`, `sebi.gov.in`, `amfiindia.com`, `nseindia.com`, `bseindia.com`, `cdslindia.com`, `nsdl.co.in`) during a run.
 
@@ -123,12 +127,14 @@ Push to `main`; Vercel builds and deploys. `vercel.json` schedules the weekly ru
 
 ## Deliverables
 
+Everything from the production run of 30 Nov 2026 is in [`deliverables/`](deliverables/README.md).
+
 | # | Deliverable | Where |
 |---|---|---|
-| D1 | Working prototype | Live app link above |
-| D2 | Weekly product pulse | Dashboard and each run's Pulse tab; copy in `deliverables/` after the first run |
-| D3 | Notes/Doc snippet | `/pulse-log` |
-| D4 | Email draft | `/drafts` |
-| D5 | Reviews CSV | `/reviews` downloads; `data/reviews.seed.csv` |
-| D6 | Source list | Above |
+| D1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now**) |
+| D2 | Weekly product pulse | [`deliverables/weekly_pulse_2026-11-30.md`](deliverables/weekly_pulse_2026-11-30.md) |
+| D3 | Notes/Doc snippet | [`deliverables/pulse_log_entry.md`](deliverables/pulse_log_entry.md), [screenshot](deliverables/screenshots/04_pulse_log_entry.png), live [/pulse-log](https://groww-weekly-pulse-review-rho.vercel.app/pulse-log) |
+| D4 | Email draft | [`deliverables/email_draft.md`](deliverables/email_draft.md), [screenshot](deliverables/screenshots/05_email_draft.png), live [/drafts](https://groww-weekly-pulse-review-rho.vercel.app/drafts) |
+| D5 | Reviews CSV | [`deliverables/reviews_sample.csv`](deliverables/reviews_sample.csv) (the 1,500 classified reviews); full datasets at [/reviews](https://groww-weekly-pulse-review-rho.vercel.app/reviews) and `data/reviews.seed.csv` |
+| D6 | Source list | [Sources](#sources) above and [`deliverables/sources.md`](deliverables/sources.md) |
 | D7 | This README | — |
