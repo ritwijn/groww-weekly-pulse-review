@@ -45,7 +45,14 @@ function proposalPhrase(action: "doc" | "email", status: ProposalStatusName | un
 
 export function describeRun(
   state: RunStateName,
-  opts: { reviewCount?: number | null; sampleSize?: number | null; error?: string | null; doc?: ProposalStatusName; email?: ProposalStatusName } = {},
+  opts: {
+    reviewCount?: number | null;
+    sampleSize?: number | null;
+    error?: string | null;
+    doc?: ProposalStatusName;
+    email?: ProposalStatusName;
+    trigger?: "cron" | "manual" | "local";
+  } = {},
 ): RunDescription {
   switch (state) {
     case "QUEUED":
@@ -74,6 +81,9 @@ export function describeRun(
     case "NEEDS_ATTENTION":
       return { headline: `Needs attention: ${opts.error ?? "the run stopped before approval."}`, tone: "problem" };
     case "COMPLETED": {
+      if (opts.trigger === "local" && !opts.doc && !opts.email) {
+        return { headline: "Completed local analysis test. Publishing and approval only run via Run now or the weekly schedule.", tone: "neutral" };
+      }
       const doc = opts.doc === "executed" ? "entry logged" : opts.doc === "rejected" ? "entry rejected" : "entry not logged";
       const email = opts.email === "executed" ? "draft created (not sent)" : opts.email === "rejected" ? "draft rejected" : "no draft";
       return { headline: `Completed. Doc ${doc}; email ${email}.`, tone: "done" };

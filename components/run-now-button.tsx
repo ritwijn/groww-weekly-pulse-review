@@ -1,16 +1,18 @@
 "use client";
 
+import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export function RunNowButton({ isAdmin }: { isAdmin: boolean }) {
+export function RunNowButton({ isAdmin, compact }: { isAdmin: boolean; compact?: boolean }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return (
-    <div className="flex flex-col items-end gap-1">
-      <Button
+    <div className={cn("flex flex-col items-end gap-1", compact && "gap-0")}>
+      <button
+        type="button"
         disabled={!isAdmin || pending}
         onClick={() =>
           startTransition(async () => {
@@ -24,10 +26,12 @@ export function RunNowButton({ isAdmin }: { isAdmin: boolean }) {
             router.push(`/runs/${data.runId}`);
           })
         }
+        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-3.5 py-1.5 text-xs font-semibold text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
+        <Play className="size-4" aria-hidden />
         {pending ? "Starting…" : "Run now"}
-      </Button>
-      {!isAdmin && <span className="text-xs text-muted-foreground">Admin passcode required</span>}
+      </button>
+      {!isAdmin && !compact && <span className="text-xs text-slate-500">Admin passcode required</span>}
     </div>
   );
 }

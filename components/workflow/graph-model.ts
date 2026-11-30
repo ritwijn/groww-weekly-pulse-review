@@ -91,7 +91,8 @@ export function nodeStates(events: LiveEvent[]): Record<string, NodeState> {
         break;
       case "run.state": {
         const state = String(p.state);
-        if (state === "COMPLETED") set("admin", { status: "done", detail: undefined });
+        // The human gate is only "done" if a decision was actually recorded (local test runs never reach it).
+        if (state === "COMPLETED" && events.some((x) => x.type === "approval.decided")) set("admin", { status: "done", detail: undefined });
         if (["WRITING", "REVIEWING", "PUBLISHING", "AWAITING_APPROVAL", "COMPLETED"].includes(state) && states.classifier.status === "running") {
           set("classifier", { status: "done", detail: undefined });
         }

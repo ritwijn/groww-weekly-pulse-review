@@ -7,6 +7,7 @@ export function RunStatus({
   sampleSize,
   doc,
   email,
+  trigger,
   className,
 }: {
   state: RunStateName;
@@ -14,6 +15,7 @@ export function RunStatus({
   sampleSize?: number | null;
   doc?: ProposalStatusName | string;
   email?: ProposalStatusName | string;
+  trigger?: "cron" | "manual" | "local";
   className?: string;
 }) {
   const d = describeRun(state, {
@@ -21,6 +23,7 @@ export function RunStatus({
     sampleSize,
     doc: doc as ProposalStatusName | undefined,
     email: email as ProposalStatusName | undefined,
+    trigger,
   });
   return (
     <div className={cn("rounded-lg px-3 py-2 text-sm ring-1", toneClass[d.tone], className)} title={`State: ${state}`}>

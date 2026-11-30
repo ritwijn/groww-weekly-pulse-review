@@ -89,3 +89,20 @@ export async function getDraft(id: string) {
   const [row] = await db().select().from(emailDrafts).where(eq(emailDrafts.id, id));
   return row ?? null;
 }
+
+/** Pending MCP actions across runs that are waiting for approval (latest version per action). */
+export async function pendingApprovalCount(): Promise<number> {
+  const waiting = await db().select({ id: runs.id }).from(runs).where(eq(runs.state, "AWAITING_APPROVAL"));
+  let n = 0;
+  for (const r of waiting) {
+    const latest = await latestProposals(db(), r.id);
+    n += [latest.doc, latest.email].filter((p) => p?.status === "pending").length;
+  }
+  return n;
+}
+
+/** The most recent run that has proposals waiting for a decision, if any. */
+export async function latestRunAwaitingApproval() {
+  const [row] = await db().select().from(runs).where(eq(runs.state, "AWAITING_APPROVAL")).orderBy(desc(runs.startedAt)).limit(1);
+  return row ?? null;
+}
