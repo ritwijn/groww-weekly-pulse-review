@@ -4,7 +4,7 @@ All files come from the production run of **30 Nov 2026** (run `4c2931df`, manua
 
 | # | Deliverable | File |
 |---|---|---|
-| 1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now** to watch the agents) |
+| 1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now** to watch the agents) · [demo video (2:52)](demo.mp4) |
 | 2 | Weekly product pulse | [`weekly_pulse_2026-11-30.md`](weekly_pulse_2026-11-30.md) (243 words) |
 | 3 | Fee explainer | [`fee_explainer_2026-11-30.md`](fee_explainer_2026-11-30.md) (6 bullets, 2 official sources, "Last checked") |
 | 4 | Notes/Doc snippet (appended entry) | [`pulse_log_entry.md`](pulse_log_entry.md) · [screenshot](screenshots/04_pulse_log_entry.png) · live: [/pulse-log](https://groww-weekly-pulse-review-rho.vercel.app/pulse-log). Also appended to a Google Doc |

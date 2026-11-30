@@ -131,7 +131,7 @@ Everything from the production run of 30 Nov 2026 is in [`deliverables/`](delive
 
 | # | Deliverable | Where |
 |---|---|---|
-| D1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now**) |
+| D1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now**) · [demo video (2:52)](deliverables/demo.mp4) |
 | D2 | Weekly product pulse | [`deliverables/weekly_pulse_2026-11-30.md`](deliverables/weekly_pulse_2026-11-30.md) |
 | D3 | Notes/Doc snippet | [`deliverables/pulse_log_entry.md`](deliverables/pulse_log_entry.md), [screenshot](deliverables/screenshots/04_pulse_log_entry.png), live [/pulse-log](https://groww-weekly-pulse-review-rho.vercel.app/pulse-log) |
 | D4 | Email draft | [`deliverables/email_draft.md`](deliverables/email_draft.md), [screenshot](deliverables/screenshots/05_email_draft.png), live [/drafts](https://groww-weekly-pulse-review-rho.vercel.app/drafts) |
