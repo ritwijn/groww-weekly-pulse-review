@@ -4,6 +4,7 @@ import { Check, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { PLAYBACK_END_EVENT } from "@/components/playback-stage";
 import {
   AGENT_LABEL,
   eventsFor,
@@ -102,6 +103,14 @@ export function LiveWorkflow({
     const t = setTimeout(() => setReplayAt((i) => (i === null ? null : i + 1)), (delays[replayAt] ?? 100) / speed);
     return () => clearTimeout(t);
   }, [isPlaying, replayAt, speed, delays]);
+
+  // Tell the page (PlaybackStage) once an autoplayed run reaches its last event, so it can show the results.
+  const announced = useRef(false);
+  useEffect(() => {
+    if (!autoplay || announced.current || replayAt === null || events.length === 0 || replayAt < events.length) return;
+    announced.current = true;
+    window.dispatchEvent(new Event(PLAYBACK_END_EVENT));
+  }, [autoplay, replayAt, events.length]);
 
   const position = replayAt ?? events.length;
   const visible = useMemo(() => events.slice(0, position), [events, position]);

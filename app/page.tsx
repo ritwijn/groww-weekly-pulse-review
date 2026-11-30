@@ -11,6 +11,7 @@ import { RunStatus } from "@/components/run-status";
 import { type WeekStep, WeekSteps } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
+import { isAdmin } from "@/lib/auth/session";
 import { getDashboardRuns, getRunOverview } from "@/lib/queries/dashboard";
 import { countWords } from "@/lib/render/markdown";
 import type { RunStateName } from "@/lib/ui/status";
@@ -28,9 +29,40 @@ const fmtDuration = (ms: number) => {
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 };
 
+const STEP_TITLES = ["Collect reviews", "Find themes", "Write the update", "Approve & save"];
+const STEP_INTROS = ["Play Store and App Store", "Up to 5 themes, top 3 ranked", "Pulse and fee explainer", "Pulse Log and email draft"];
+
+/** Visitors see the steps and Run now; the results appear at the end of the run they start. */
+function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
+  return (
+    <section className="rounded-3xl border border-line bg-white px-6 py-12 shadow-card sm:px-10">
+      <div className="mx-auto max-w-3xl text-center">
+        <h1 className="font-heading text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Groww Weekly Pulse</h1>
+        <p className="mt-2 text-slate-600">AI agents read Groww app reviews, find the top issues, explain the most confusing fee, and draft the weekly team update.</p>
+      </div>
+      <div className="mx-auto mt-10 max-w-4xl">
+        <WeekSteps steps={STEP_TITLES.map((title, i) => ({ title, detail: STEP_INTROS[i], state: "todo" as const }))} />
+      </div>
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+        {hasRun ? (
+          <Suspense fallback={null}>
+            <HeaderRunNow large />
+          </Suspense>
+        ) : (
+          <p className="text-sm text-slate-600">The first run starts {appConfig.schedule.label}.</p>
+        )}
+        <Link href="/about" className="inline-flex items-center rounded-xl px-4 py-2.5 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-50">
+          How it works
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 async function Dashboard() {
   await connection();
-  const { latestId, withOutputs } = await getDashboardRuns();
+  const [{ latestId, withOutputs }, admin] = await Promise.all([getDashboardRuns(), isAdmin()]);
+  if (!admin) return <VisitorDashboard hasRun={Boolean(withOutputs)} />;
   if (!latestId) {
     return (
       <Panel className="p-10 text-center">
@@ -152,8 +184,7 @@ function weekSteps(state: RunStateName, latest: Overview, shown: Overview | null
     shown?.pulse && shown.explainer ? `${countWords(shown.pulse.markdown)}-word pulse · ${shown.explainer.explainer.bullets.length}-point fee note` : "Pulse and fee explainer",
     doc === "executed" && email === "executed" ? "Logged and drafted" : "Pulse Log and email draft",
   ];
-  const titles = ["Collect reviews", "Find themes", "Write the update", "Approve & save"];
-  return titles.map((title, i) => ({
+  return STEP_TITLES.map((title, i) => ({
     title,
     detail: detail[i],
     state: i < at ? "done" : i === at ? (failed ? "failed" : state === "AWAITING_APPROVAL" ? "waiting" : state === "COMPLETED" ? "done" : "active") : "todo",

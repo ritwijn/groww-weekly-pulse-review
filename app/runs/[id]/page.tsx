@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { ExplainerView } from "@/components/explainer-view";
 import { MetricCard, Panel, Pill, ShareBar } from "@/components/kit";
+import { PlaybackStage } from "@/components/playback-stage";
 import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
 import { Badge } from "@/components/ui/badge";
@@ -52,12 +53,44 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         ? `doc ${proposals.doc?.status ?? "—"} · email ${proposals.email?.status ?? "—"}`
         : "not reached";
 
+  if (autoplay) {
+    const workflow = <LiveWorkflow runId={id} initialEvents={events} initialActive={false} autoplay />;
+    const results =
+      insights && pulse && explainer && overview ? (
+        <section aria-label="Results" className="space-y-4">
+          <h2 className="font-heading text-2xl font-semibold text-ink">Results</h2>
+          <div className="grid gap-6 xl:grid-cols-12">
+            <Panel className="p-6 xl:col-span-7">
+              <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Weekly Product Pulse · Week of {insights.run_date}</h3>
+              <PulseView insights={insights} draft={pulse.draft} markdown={pulse.markdown} quotes={overview.quotes} />
+            </Panel>
+            <Panel className="h-fit p-6 xl:col-span-5">
+              <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Fee explainer</h3>
+              <ExplainerView explainer={explainer.explainer} />
+            </Panel>
+          </div>
+          <p className="text-sm">
+            <Link href={`/runs/${id}`} className="font-medium text-agent-deep underline underline-offset-4">
+              See the full trace
+            </Link>
+          </p>
+        </section>
+      ) : (
+        <Panel className="p-6 text-sm text-slate-600">This run didn&rsquo;t produce a pulse.</Panel>
+      );
+    return (
+      <>
+        <h1 className="mb-6 font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Running the agents</h1>
+        <PlaybackStage workflow={workflow} results={results} />
+      </>
+    );
+  }
+
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Execution trace · #{run.id.slice(0, 8)}</h1>
-          {!autoplay && (
           <div className="mt-2">
             <RunStatus
               state={run.state as RunStateName}
@@ -68,7 +101,6 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
               trigger={run.trigger}
             />
           </div>
-          )}
         </div>
         {(run.state === "AWAITING_APPROVAL" || proposals.doc || proposals.email) && (
           <Link href={`/runs/${id}/approve`} className={buttonVariants({ className: "bg-gate text-amber-950 hover:bg-amber-400" })}>
@@ -100,7 +132,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         </TabsList>
 
         <TabsContent value="workflow">
-          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} autoplay={autoplay} />
+          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} />
         </TabsContent>
 
         <TabsContent value="insights" className="space-y-6">
