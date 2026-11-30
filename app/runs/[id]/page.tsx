@@ -154,7 +154,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
                 </p>
               )}
               <section>
-                <h3 className="mb-2 font-heading text-sm font-semibold">Quotes (verified word for word)</h3>
+                <h3 className="mb-2 font-heading text-sm font-semibold">Quotes</h3>
                 <ul className="space-y-2 text-sm">
                   {insights.quotes.map((q) => (
                     <li key={q.review_id} className="rounded-lg border p-3">

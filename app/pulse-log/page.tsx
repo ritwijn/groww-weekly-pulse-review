@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronDown, ExternalLink, FileText, Landmark, Mail, ShieldCheck } from "lucide-react";
+import { ChevronDown, ExternalLink, FileText, Landmark, Mail, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -9,7 +9,6 @@ import { Panel, PageTitle, Pill } from "@/components/kit";
 import { Markdown } from "@/components/markdown";
 import { formatDateTimeIst } from "@/lib/format";
 import type { AppendToDocArgs } from "@/lib/mcp/contracts";
-import { payloadSha256 } from "@/lib/mcp/contracts";
 import { listDocEntries, listDrafts } from "@/lib/queries/runs";
 
 export const metadata: Metadata = { title: "Pulse Log" };
@@ -32,9 +31,8 @@ export default function PulseLogPage() {
   return (
     <>
       <PageTitle
-        eyebrow={<Pill tone="indigo" dot mono>MCP server · @modelcontextprotocol/server v2 (Streamable HTTP)</Pill>}
         title="Pulse Log"
-        description="The document that the append_to_doc MCP tool writes to. Append-only: one entry per approved week, never edited or deleted."
+        description="One entry per approved week."
         actions={
           <Link href="/drafts" className="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100">
             <Mail className="size-4" aria-hidden /> View email drafts
@@ -68,18 +66,12 @@ async function Entries() {
       <div className="grid gap-6 xl:grid-cols-12">
         <Panel as="article" className="overflow-hidden xl:col-span-8" id={`week-${latest.weekOf}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-indigo-50/50 px-6 py-3 font-mono text-[11px] text-slate-600">
-            <span>
-              Appended by MCP tool <span className="font-medium text-agent-deep">append_to_doc</span> on {formatDateTimeIst(latest.createdAt)}
-            </span>
-            <span className="flex items-center gap-1.5">
-              hash <span className="rounded bg-white px-1.5 py-0.5 ring-1 ring-line">sha256:{payloadSha256(latest.entry).slice(0, 16)}</span>
-              <CheckCircle2 className="size-4 text-emerald-deep" aria-hidden />
-            </span>
+            <span>Added {formatDateTimeIst(latest.createdAt)}</span>
           </div>
           <div className="space-y-6 p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="flex flex-wrap items-center gap-2">
-                <Pill tone="emerald">APPROVED &amp; LOGGED</Pill>
+                <Pill tone="emerald">Approved</Pill>
                 {latest.runId && (
                   <Link href={`/runs/${latest.runId}`} className="font-mono text-[11px] text-slate-500 hover:underline">
                     run #{latest.runId.slice(0, 8)}
@@ -117,7 +109,7 @@ async function Entries() {
               </ul>
               <div className="mt-4 rounded-xl bg-slate-50 p-3 ring-1 ring-line">
                 <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                  <ShieldCheck className="size-4 text-emerald-deep" aria-hidden /> Official sources
+                  <ShieldCheck className="size-4 text-emerald-deep" aria-hidden /> Sources
                 </p>
                 {e.source_links.map((u) => (
                   <a key={u} href={u} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 break-all font-mono text-xs text-agent-deep hover:underline">

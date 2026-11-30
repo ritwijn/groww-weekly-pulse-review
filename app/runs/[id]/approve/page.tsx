@@ -49,9 +49,9 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           </span>
           <div>
             <h1 className="flex flex-wrap items-center gap-2 font-heading text-[26px] font-bold tracking-tight text-ink">
-              Human approval gate <Pill tone="amber">isolation enforced</Pill>
+              Human approval gate
             </h1>
-            <p className="mt-1 text-sm text-slate-600">No MCP tool call runs without explicit approval. Each action is approved separately, bound to the exact arguments shown.</p>
+            <p className="mt-1 text-sm text-slate-600">Approve each action to log the entry and create the draft.</p>
           </div>
         </div>
         <div className="flex flex-col items-end gap-2">
@@ -117,7 +117,6 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
   const emailPii = containsPii(emailPayload.body_markdown.replaceAll("[REDACTED]", ""));
   const emailGuardrails: Guardrail[] = [
     { label: "Recipients", value: `${emailPayload.to.length} placeholder alias${emailPayload.to.length === 1 ? "" : "es"}`, ok: true },
-    { label: "Send capability", value: "none", ok: true },
     { label: "PII", value: emailPii ? "detected" : "0 detected", ok: !emailPii },
   ];
 
@@ -141,7 +140,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           action="doc"
           index={1}
           tool={TOOL_FOR_ACTION.doc}
-          target="In-app Pulse Log"
+          target="Pulse Log"
           proposal={toPanel(proposals.doc)}
           confirmation={docConfirmation(docPayload, { duplicate: duplicateWeek })}
           guardrails={docGuardrails}
@@ -180,7 +179,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           action="email"
           index={2}
           tool={TOOL_FOR_ACTION.email}
-          target="In-app Email Drafts (staging only)"
+          target="Email Drafts"
           proposal={toPanel(proposals.email)}
           confirmation={emailConfirmation(emailPayload)}
           guardrails={emailGuardrails}
@@ -221,9 +220,9 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
 
       <Panel className="mt-8 p-6">
         <h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-ink">
-          <History className="size-5 text-slate-500" aria-hidden /> Audit trail &amp; decision log
+          <History className="size-5 text-slate-500" aria-hidden /> Decisions
         </h2>
-        <p className="mt-0.5 text-xs text-slate-500">Every decision on this run, with the payload fingerprint it was bound to.</p>
+        <p className="mt-0.5 text-xs text-slate-500"></p>
         {detail && detail.approvals.length > 0 ? (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">

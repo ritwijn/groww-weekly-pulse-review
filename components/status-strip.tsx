@@ -1,4 +1,3 @@
-import { ShieldCheck } from "lucide-react";
 import { connection } from "next/server";
 import { formatDate, formatDateTimeIst, formatNumber } from "@/lib/format";
 import { getReviewSummary } from "@/lib/queries/reviews";
@@ -23,10 +22,6 @@ export async function StatusStrip() {
         <p className="flex min-w-0 items-center gap-2 truncate">
           <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-emerald-brand animate-pulse-dot" />
           <span className="truncate">{parts.join(" · ")}</span>
-        </p>
-        <p className="hidden shrink-0 items-center gap-1 xl:flex">
-          <ShieldCheck className="size-3.5 text-emerald-deep" aria-hidden />
-          PII scrubbed before storage
         </p>
       </div>
     </div>

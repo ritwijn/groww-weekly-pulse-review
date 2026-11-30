@@ -1,4 +1,4 @@
-import { Apple, Database, Download, Radar, Search, ShieldCheck, Smartphone, Star } from "lucide-react";
+import { Apple, Database, Download, Radar, Search, Smartphone, Star } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -10,7 +10,7 @@ import { loadArtifact } from "@/lib/analysis/run-data";
 import { db } from "@/lib/db";
 import { DATASET_LABEL, formatDate, formatNumber, SOURCE_LABEL } from "@/lib/format";
 import { getDashboardRuns } from "@/lib/queries/dashboard";
-import { feeFamilyCounts, getReviewSummary, listReviews, ratingCounts, redactedReviewCount, REVIEWS_PAGE_SIZE, type ReviewFilters } from "@/lib/queries/reviews";
+import { feeFamilyCounts, getReviewSummary, listReviews, ratingCounts, REVIEWS_PAGE_SIZE, type ReviewFilters } from "@/lib/queries/reviews";
 import type { Insights } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
@@ -46,19 +46,18 @@ export default function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
   return (
     <>
       <PageTitle
-        eyebrow={<Pill tone="indigo" mono>Corpus · Play Store + App Store</Pill>}
-        title="Customer reviews explorer & datasets"
-        description="Public Groww reviews from the last 12 weeks. Personal details (phones, emails, IDs, names) are removed before anything is stored. Reviews can't be uploaded through the app."
+        title="Reviews"
+        description="Public Groww reviews from the last 12 weeks."
         actions={
           <>
             <a className={downloadBtn} href="/api/reviews/export?set=window" download>
-              <Download className="size-4 text-emerald-deep" aria-hidden /> Current window CSV
+              <Download className="size-4 text-emerald-deep" aria-hidden /> Download CSV
             </a>
             <a className={downloadBtn} href="/api/reviews/export?set=seed" download>
-              <Database className="size-4 text-agent" aria-hidden /> Initial dataset CSV
+              <Database className="size-4 text-agent" aria-hidden /> Initial dataset
             </a>
             <a className={downloadBtn} href="/api/reviews/export?set=scraped" download>
-              <Download className="size-4 text-slate-500" aria-hidden /> Scraped since
+              <Download className="size-4 text-slate-500" aria-hidden /> New reviews
             </a>
           </>
         }
@@ -96,10 +95,9 @@ function Highlight({ text, q }: { text: string; q?: string }) {
 async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   const filters = parseFilters(await searchParams);
-  const [{ rows, total }, summary, redacted, ratings, families, runs] = await Promise.all([
+  const [{ rows, total }, summary, ratings, families, runs] = await Promise.all([
     listReviews(filters),
     getReviewSummary(),
-    redactedReviewCount(),
     ratingCounts(),
     feeFamilyCounts(),
     getDashboardRuns(),
@@ -111,22 +109,10 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
 
   return (
     <div className="space-y-6">
-      <div className="-mx-4 flex flex-wrap items-center gap-3 border-y border-line bg-white px-4 py-3 sm:-mx-8 sm:px-8">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-mono text-xs font-medium text-emerald-800 ring-1 ring-emerald-200">
-          <ShieldCheck className="size-4" aria-hidden /> 100% PII scrubbed
-        </span>
-        <span className="font-mono text-xs text-slate-600">
-          {formatNumber(redacted)} reviews had personal details redacted · reviewer names never stored
-        </span>
-        <span className="ml-auto font-mono text-xs text-slate-600">
-          {formatNumber(summary.byDataset.seed)} initial · {formatNumber(summary.byDataset.scraped)} scraped since
-        </span>
-      </div>
-
       <Panel className="p-5">
         <form method="get" action="/reviews" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <label className="grid gap-1.5 text-xs font-medium text-slate-700">
-            Channel source
+            Source
             <select name="source" defaultValue={filters.source ?? ""} className={select}>
               <option value="">All ({formatNumber(summary.total)})</option>
               <option value="play_store">Play Store ({formatNumber(summary.bySource.play_store)})</option>
@@ -153,7 +139,7 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
             </select>
           </label>
           <label className="grid gap-1.5 text-xs font-medium text-slate-700 lg:col-span-2">
-            Verbatim search
+            Search
             <span className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
               <input name="q" defaultValue={filters.q} placeholder="e.g. brokerage, DP charge, deducted" className={cn(select, "pl-9")} />
@@ -181,12 +167,7 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
       <div className="grid gap-6 xl:grid-cols-12">
         <Panel className="overflow-hidden xl:col-span-8">
           <div className="flex items-center justify-between border-b border-line bg-indigo-50/40 px-5 py-3">
-            <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
-              Reviews
-              <Pill tone="indigo" mono>
-                fee tags from keyword rules
-              </Pill>
-            </h2>
+            <h2 className="font-heading text-base font-semibold text-ink">Reviews</h2>
             <span className="font-mono text-[11px] text-slate-500">
               page {formatNumber(filters.page)} of {formatNumber(pages)}
             </span>
@@ -201,8 +182,8 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
                     <th className="px-5 py-3 font-semibold">Source</th>
                     <th className="px-3 py-3 font-semibold">Rating</th>
                     <th className="px-3 py-3 font-semibold">Date</th>
-                    <th className="px-3 py-3 font-semibold">Customer verbatim</th>
-                    <th className="px-5 py-3 font-semibold">Fee tag</th>
+                    <th className="px-3 py-3 font-semibold">Review</th>
+                    <th className="px-5 py-3 font-semibold">Fee</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
@@ -257,16 +238,6 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
         </Panel>
 
         <div className="space-y-6 xl:col-span-4">
-          <div className="flex gap-3 rounded-2xl bg-slate-100 p-4 ring-1 ring-line">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-deep text-white">
-              <ShieldCheck className="size-5" aria-hidden />
-            </span>
-            <p className="text-sm text-slate-700">
-              <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-emerald-deep">Counts from code</span>
-              Every count, share and percentage here is computed by database queries, never by an LLM.
-            </p>
-          </div>
-
           <Panel className="p-5">
             <h2 className="font-heading text-base font-semibold text-ink">Theme breakdown</h2>
             {insights ? (
@@ -304,9 +275,9 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
 
           <Panel className="p-5">
             <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
-              <Radar className="size-5 text-emerald-deep" aria-hidden /> Fee keyword radar
+              <Radar className="size-5 text-emerald-deep" aria-hidden /> Fee mentions
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">Exact matches of each fee keyword family across the 12-week window.</p>
+            <p className="mt-0.5 text-xs text-slate-500">Mentions in the last 12 weeks.</p>
             <ul className="mt-4 space-y-2">
               {families.map((f) => (
                 <li key={f.family}>
@@ -322,7 +293,6 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[11px] text-slate-500">A fee needs at least {appConfig.analysis.minFeeMentions} mentions to be picked as the week&rsquo;s fee issue.</p>
           </Panel>
         </div>
       </div>

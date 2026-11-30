@@ -12,5 +12,5 @@ export function docConfirmation(payload: Pick<AppendToDocArgs, "date">, opts: { 
 
 export function emailConfirmation(payload: Pick<CreateEmailDraftArgs, "to" | "subject">): string {
   const to = payload.to.length ? payload.to.join(", ") : "no recipients";
-  return `Approve creating an email draft to ${to} with the subject "${payload.subject}". It will not be sent.`;
+  return `Approve creating an email draft to ${to} with the subject "${payload.subject}".`;
 }

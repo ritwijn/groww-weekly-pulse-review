@@ -62,12 +62,12 @@ async function Dashboard() {
             <div>
               <p className="flex flex-wrap items-center gap-2">
                 <Pill tone="amber" dot>
-                  HUMAN APPROVAL REQUIRED
+                  APPROVAL NEEDED
                 </Pill>
                 <span className="font-mono text-[11px] text-slate-600">Run {run.id.slice(0, 8)}</span>
               </p>
               <p className="mt-1 text-[15px] text-ink">
-                <span className="font-semibold text-amber-700">Waiting for approval.</span> Nothing has been logged or drafted yet.
+                <span className="font-semibold text-amber-700">Waiting for approval.</span>
               </p>
             </div>
           </div>
@@ -75,7 +75,7 @@ async function Dashboard() {
             href={`/runs/${run.id}/approve`}
             className="inline-flex items-center gap-2 rounded-lg bg-gate px-4 py-2 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-400"
           >
-            Review &amp; approve MCP actions <ArrowRight className="size-4" aria-hidden />
+            Review &amp; approve <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
       ) : (
@@ -116,9 +116,7 @@ async function Dashboard() {
                   Weekly Product Pulse
                   <Pill tone="emerald">Week of {shown.insights.run_date}</Pill>
                 </h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  {shown.run.id !== run.id ? `From the run on ${formatDateTimeIst(shown.run.startedAt)} · ` : ""}≤250 words, every number computed in code.
-                </p>
+                {shown.run.id !== run.id && <p className="mt-1 text-sm text-slate-600">From the run on {formatDateTimeIst(shown.run.startedAt)}</p>}
               </div>
               <div className="flex gap-2">
                 <CopyButton text={shown.pulse.markdown} label="Copy .md" done="Pulse copied" />
@@ -153,7 +151,6 @@ async function Dashboard() {
               <Workflow className="size-6 text-agent" aria-hidden />
               Agent pipeline lifecycle
             </h2>
-            <p className="mt-1 text-sm text-slate-600">Latest run, step by step. Click any step for its live trace.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/run" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">

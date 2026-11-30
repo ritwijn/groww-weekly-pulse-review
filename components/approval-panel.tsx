@@ -25,8 +25,8 @@ export interface Guardrail {
 
 const statusPill: Record<string, { text: string; tone: "amber" | "emerald" | "red" | "slate" | "indigo" }> = {
   pending: { text: "Pending approval", tone: "amber" },
-  approved: { text: "Approved · MCP call pending or failed", tone: "indigo" },
-  executed: { text: "Done via MCP", tone: "emerald" },
+  approved: { text: "Approved", tone: "indigo" },
+  executed: { text: "Done", tone: "emerald" },
   rejected: { text: "Rejected", tone: "red" },
   superseded: { text: "Replaced by an edit", tone: "slate" },
   failed: { text: "Failed", tone: "red" },
@@ -132,7 +132,7 @@ export function ApprovalPanel({
         <div className="flex gap-2 rounded-xl bg-indigo-50/70 p-4 ring-1 ring-indigo-100">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-deep" aria-hidden />
           <p className="text-sm text-ink">
-            <span className="font-semibold text-emerald-800">Confirmation contract: </span>
+            <span className="font-semibold text-emerald-800"></span>
             &ldquo;{confirmation}&rdquo;
           </p>
         </div>
@@ -158,11 +158,10 @@ export function ApprovalPanel({
                   onClick={() => setTab(t)}
                   className={cn("rounded-md px-3 py-1 font-semibold", tab === t ? "bg-white text-ink shadow-sm" : "text-slate-500")}
                 >
-                  {t === "formatted" ? "Formatted view" : "Raw JSON payload"}
+                  {t === "formatted" ? "Preview" : "JSON"}
                 </button>
               ))}
             </div>
-            <span className="font-mono text-[11px] text-slate-500">exactly what MCP receives</span>
           </div>
           <div className="p-4">{tab === "formatted" ? preview : <JsonBlock value={proposal.payload} />}</div>
         </div>
@@ -176,11 +175,11 @@ export function ApprovalPanel({
 
         {decidable && (
           <div className="border-t border-line pt-4">
-            {!isAdmin && <p className="mb-3 text-xs text-slate-500">Read-only view: the admin passcode is required to approve, edit or reject.</p>}
+            {!isAdmin && <p className="mb-3 text-xs text-slate-500">Log in as admin to approve.</p>}
             {editing ? (
               <div className="space-y-2">
                 <label htmlFor={`${action}-edit`} className="text-xs text-slate-600">
-                  Edit the JSON. Saving creates a new version, re-runs the checks, and needs a fresh approval.
+                  Edit the JSON, then approve the new version.
                 </label>
                 <Textarea id={`${action}-edit`} value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-72 font-mono text-xs" />
                 <div className="flex gap-2">

@@ -1,5 +1,4 @@
 import { ExternalLink, ShieldCheck } from "lucide-react";
-import { Pill } from "@/components/kit";
 import type { FeeExplainer } from "@/lib/schemas";
 
 /** The fee explainer as numbered fact cards plus its official sources. */
@@ -23,11 +22,8 @@ export function ExplainerView({ explainer }: { explainer: FeeExplainer }) {
       <div className="rounded-xl bg-indigo-50/60 p-4 ring-1 ring-indigo-100">
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-slate-700">
-            <ShieldCheck className="size-4 text-emerald-deep" aria-hidden /> Official sources
+            <ShieldCheck className="size-4 text-emerald-deep" aria-hidden /> Sources
           </p>
-          <Pill tone="emerald" mono>
-            allow-list confirmed
-          </Pill>
         </div>
         <ul className="space-y-1">
           {explainer.source_urls.map((u) => (
@@ -40,7 +36,7 @@ export function ExplainerView({ explainer }: { explainer: FeeExplainer }) {
           ))}
         </ul>
       </div>
-      <p className="font-mono text-[11px] text-slate-500">Last checked: {explainer.last_checked} · neutral tone checked</p>
+      <p className="font-mono text-[11px] text-slate-500">Last checked: {explainer.last_checked}</p>
     </div>
   );
 }

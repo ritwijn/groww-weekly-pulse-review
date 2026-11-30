@@ -40,11 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </main>
         <footer className="border-t border-line bg-white">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 sm:px-8">
-            <p>Groww Weekly Pulse &amp; Fee Clarifier · educational project using public app-store reviews.</p>
-            <p className="flex gap-4">
-              <span>Human approval before every MCP action</span>
-              <span>No email is ever sent</span>
-            </p>
+            <p>Groww Weekly Pulse · built with public app-store reviews</p>
           </div>
         </footer>
         <Toaster />

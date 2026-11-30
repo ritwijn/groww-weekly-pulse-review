@@ -1,4 +1,4 @@
-import { CheckCircle2, Eye, MessageSquareQuote, Star } from "lucide-react";
+import { CheckCircle2, Eye, Star } from "lucide-react";
 import { Pill, SectionLabel, ShareBar, type PillTone } from "@/components/kit";
 import { SOURCE_LABEL } from "@/lib/format";
 import { countWords } from "@/lib/render/markdown";
@@ -26,7 +26,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
     <div className="space-y-6">
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <SectionLabel tone="indigo">1. Top themes identified</SectionLabel>
+          <SectionLabel tone="indigo">Top themes</SectionLabel>
           <span className="font-mono text-[11px] text-slate-500">
             {insights.sampled ? `${insights.sample_size.toLocaleString("en-IN")} sampled` : `${insights.review_count.toLocaleString("en-IN")} reviews`}
           </span>
@@ -56,7 +56,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
       </section>
 
       <section className="space-y-3">
-        <SectionLabel tone="emerald">2. What users are saying (verbatim)</SectionLabel>
+        <SectionLabel tone="emerald">What users are saying</SectionLabel>
         <ul className="space-y-2">
           {quotes.map((q) => (
             <li key={q.review_id} className="rounded-xl border border-line bg-white p-3">
@@ -79,13 +79,13 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
 
       <section className="rounded-xl bg-indigo-50/70 p-4 ring-1 ring-indigo-100">
         <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-indigo-800">
-          <Eye className="size-4" aria-hidden /> 3. Key observation
+          <Eye className="size-4" aria-hidden /> Key observation
         </h3>
         <p className="mt-2 text-[15px] leading-relaxed text-ink">{draft.key_observation}</p>
       </section>
 
       <section className="space-y-2 rounded-xl border border-line bg-white p-4">
-        <SectionLabel tone="emerald">4. Action ideas for product</SectionLabel>
+        <SectionLabel tone="emerald">Action ideas</SectionLabel>
         <ol className="space-y-1.5">
           {draft.action_ideas.map((a, i) => (
             <li key={a} className="flex gap-2 text-sm text-slate-700">
@@ -98,10 +98,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
 
       <p className="flex items-center justify-between gap-2 font-mono text-[11px] text-slate-500">
         <span className="flex items-center gap-1">
-          <CheckCircle2 className="size-3.5 text-emerald-deep" aria-hidden /> Word count: {words} / 250 max
-        </span>
-        <span className="flex items-center gap-1">
-          <MessageSquareQuote className="size-3.5" aria-hidden /> quotes checked word for word
+          <CheckCircle2 className="size-3.5 text-emerald-deep" aria-hidden /> {words} / 250 words
         </span>
       </p>
     </div>

@@ -18,14 +18,14 @@ export function supportSnippet(body: string): string | null {
   return start >= 0 ? body.slice(start).split("\n---")[0].trim() : null;
 }
 
-/** An email draft as the design's "dispatch envelope": red "not sent" banner, headers, body. */
+/** An email draft: headers and body. */
 export function DraftCard({ draft, compact }: { draft: DraftRow; compact?: boolean }) {
   const snippet = supportSnippet(draft.bodyMarkdown);
   return (
     <article className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
       <div className="flex items-center justify-between gap-2 bg-red-50 px-5 py-3 ring-1 ring-inset ring-red-200">
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-red-700">
-          <Ban className="size-4" aria-hidden /> Draft, not sent (no send capability exists)
+          <Ban className="size-4" aria-hidden /> Draft
         </p>
         <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-red-700 ring-1 ring-red-200">create_email_draft</span>
       </div>
@@ -40,7 +40,7 @@ export function DraftCard({ draft, compact }: { draft: DraftRow; compact?: boole
         </p>
         <p className="flex gap-3">
           <span className="w-16 shrink-0 text-xs font-semibold text-slate-500">Created</span>
-          <span className="font-mono text-xs text-slate-600">{formatDateTimeIst(draft.createdAt)} via MCP</span>
+          <span className="font-mono text-xs text-slate-600">{formatDateTimeIst(draft.createdAt)}</span>
         </p>
       </div>
       <div className={compact ? "max-h-[28rem] overflow-y-auto p-5" : "p-5"}>
@@ -51,10 +51,10 @@ export function DraftCard({ draft, compact }: { draft: DraftRow; compact?: boole
           <Mail className="size-4" aria-hidden />
           {draft.runId ? (
             <Link href={`/runs/${draft.runId}`} className="text-agent-deep hover:underline">
-              View the run and its MCP call
+              View run
             </Link>
           ) : (
-            "Created via MCP"
+            null
           )}
         </span>
         <span className="flex gap-2">

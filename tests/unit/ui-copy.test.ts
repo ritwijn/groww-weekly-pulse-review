@@ -20,7 +20,7 @@ describe("describeRun", () => {
 
   it("says nothing is logged while waiting with no decisions", () => {
     expect(describeRun("AWAITING_APPROVAL", { doc: "pending", email: "pending" }).headline).toBe(
-      "Waiting for approval. Nothing has been logged or drafted yet.",
+      "Waiting for approval.",
     );
   });
 
@@ -32,7 +32,7 @@ describe("describeRun", () => {
 
   it("describes completion and problems", () => {
     expect(describeRun("COMPLETED", { doc: "executed", email: "executed" }).headline).toBe(
-      "Completed. Doc entry logged; email draft created (not sent).",
+      "Completed. Doc entry logged; email draft created.",
     );
     expect(describeRun("NEEDS_ATTENTION", { error: "no fee issue had enough evidence this week." }).headline).toBe(
       "Needs attention: no fee issue had enough evidence this week.",
@@ -42,13 +42,13 @@ describe("describeRun", () => {
 });
 
 describe("confirmation sentences", () => {
-  it("names the week, recipients and subject, and says it won't be sent", () => {
+  it("names the week, recipients and subject, and subject", () => {
     expect(docConfirmation({ date: "2026-11-30" })).toBe("Approve appending the Week of 2026-11-30 entry to the Pulse Log.");
     expect(docConfirmation({ date: "2026-11-30" }, { duplicate: true })).toContain("second");
     expect(
       emailConfirmation({ to: ["product-team@example.com", "support-team@example.com"], subject: emailSubject("2026-11-30") }),
     ).toBe(
-      'Approve creating an email draft to product-team@example.com, support-team@example.com with the subject "Weekly Product Pulse + Customer Clarification — Week of 2026-11-30". It will not be sent.',
+      'Approve creating an email draft to product-team@example.com, support-team@example.com with the subject "Weekly Product Pulse + Customer Clarification — Week of 2026-11-30".',
     );
   });
 });

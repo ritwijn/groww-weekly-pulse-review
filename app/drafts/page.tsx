@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DraftCard } from "@/components/draft-card";
-import { Panel, PageTitle, Pill } from "@/components/kit";
+import { Panel, PageTitle } from "@/components/kit";
 import { formatDateTimeIst } from "@/lib/format";
 import { listDrafts } from "@/lib/queries/runs";
 
@@ -13,9 +13,8 @@ export default function DraftsPage() {
   return (
     <>
       <PageTitle
-        eyebrow={<Pill tone="red" dot>No send capability exists</Pill>}
         title="Email drafts"
-        description="Drafts created by the create_email_draft MCP tool after admin approval. Drafts only: nothing here is ever sent, and the app has no way to send email."
+        description="Drafts created after a run is approved."
       />
       <Suspense fallback={<p className="text-sm text-slate-500">Loading drafts…</p>}>
         <Drafts />
@@ -31,7 +30,7 @@ async function Drafts() {
     return (
       <Panel className="p-10 text-center">
         <p className="font-heading text-lg font-semibold">No drafts yet</p>
-        <p className="mt-1 text-sm text-slate-600">A draft is created only after an admin approves a run&rsquo;s email action.</p>
+        <p className="mt-1 text-sm text-slate-600">Approve a run to create one.</p>
       </Panel>
     );
   }
@@ -49,7 +48,7 @@ async function Drafts() {
               <Link href={`/drafts/${d.id}`} className="block text-sm font-medium text-ink hover:underline">
                 {d.subject}
               </Link>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-500">{formatDateTimeIst(d.createdAt)} · draft, not sent</p>
+              <p className="mt-0.5 font-mono text-[11px] text-slate-500">{formatDateTimeIst(d.createdAt)}</p>
             </li>
           ))}
         </ul>

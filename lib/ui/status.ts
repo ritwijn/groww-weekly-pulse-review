@@ -31,7 +31,7 @@ function proposalPhrase(action: "doc" | "email", status: ProposalStatusName | un
   const name = actionWord[action];
   switch (status) {
     case "executed":
-      return action === "doc" ? `${name} approved and logged` : `${name} approved and created (not sent)`;
+      return action === "doc" ? `${name} approved and logged` : `${name} approved and created`;
     case "rejected":
       return `${name} rejected`;
     case "approved":
@@ -72,7 +72,7 @@ export function describeRun(
       return { headline: "Preparing the doc entry and email draft for approval…", tone: "active" };
     case "AWAITING_APPROVAL": {
       const decided = [opts.doc, opts.email].filter((s) => s && s !== "pending").length;
-      if (decided === 0) return { headline: "Waiting for approval. Nothing has been logged or drafted yet.", tone: "waiting" };
+      if (decided === 0) return { headline: "Waiting for approval.", tone: "waiting" };
       return {
         headline: `${proposalPhrase("doc", opts.doc)}. ${proposalPhrase("email", opts.email)}.`,
         tone: "waiting",
@@ -85,7 +85,7 @@ export function describeRun(
         return { headline: "Completed local analysis test. Publishing and approval only run via Run now or the weekly schedule.", tone: "neutral" };
       }
       const doc = opts.doc === "executed" ? "entry logged" : opts.doc === "rejected" ? "entry rejected" : "entry not logged";
-      const email = opts.email === "executed" ? "draft created (not sent)" : opts.email === "rejected" ? "draft rejected" : "no draft";
+      const email = opts.email === "executed" ? "draft created" : opts.email === "rejected" ? "draft rejected" : "no draft";
       return { headline: `Completed. Doc ${doc}; email ${email}.`, tone: "done" };
     }
     case "FAILED":
