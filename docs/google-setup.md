@@ -96,7 +96,7 @@ Do these in order. Step 1 alone cuts off the app's access immediately; the rest 
 - [ ] **5. Disable the APIs.** APIs & Services → Enabled APIs & services → **Google Docs API** → Disable; **Gmail API** → Disable.
 - [ ] **6. Remove the test user** (optional if you do step 7). Google Auth Platform → Audience → Test users → remove your account.
 - [ ] **7. Shut down the project** (optional, removes everything above at once). IAM & Admin → Settings → **Shut down**. Google deletes it after 30 days; you can restore it within that window.
-- [ ] **8. Clean up content.** Delete the test line or the whole Doc, and stop sharing it if you shared it with mentors. Delete the test draft and any "Weekly Product Pulse" drafts from Gmail.
+- [ ] **8. Clean up content.** Delete the test line or the whole Doc, and stop sharing it if you shared it with anyone. Delete the test draft and any "Weekly Product Pulse" drafts from Gmail.
 
 ### Check that access is really gone
 

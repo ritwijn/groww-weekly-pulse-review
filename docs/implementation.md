@@ -41,7 +41,7 @@ This is the build plan: what to build, in what order, which files each step touc
 | P6 | Live Workflow view + playback | M4 | P3, P5 |
 | P7 | Publisher, approval page, MCP server and client, Pulse Log, Drafts | M5 | P5 |
 | P8 | Hardening: limits, errors, accessibility, cost, security pass | M6 | P7 |
-| P9 | Deliverables + mentor handoff | M7 | P8 |
+| P9 | Deliverables + handoff | M7 | P8 |
 
 P3 can start alongside P2. P6 can start once P3's event log exists, using fake events.
 
@@ -309,7 +309,7 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 - E2E (fake LLM on a preview deploy): start a run → nodes progress → timeline fills → stops at approval.
 - Accessibility: axe pass; graph nodes are focusable with text status.
 
-**DoD P6:** a mentor-eye check. A live run on production is understandable without explanation, and replay works for a finished run.
+**DoD P6:** a first-time-visitor check. A live run on production is understandable without explanation, and replay works for a finished run.
 
 ---
 
@@ -382,9 +382,9 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 
 - [ ] Fill in the identified fee issue on `/about`.
 - [ ] Make sure a recent completed run exists before sharing (trigger one if the last cron run was more than a few days ago).
-- [ ] Share the URL with mentors; keep the admin passcode private.
+- [ ] Share the public URL; keep the admin passcode private.
 
-**DoD P9:** every deliverable is committed or linked; mentors can review the app without help.
+**DoD P9:** every deliverable is committed or linked; anyone can review the app without help.
 
 ---
 

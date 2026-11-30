@@ -24,7 +24,7 @@ This project builds a **live, scheduled, agentic AI workflow**. Every week, a te
 
 A human approves the result in the web app. Only then are both outputs **logged to a doc and drafted as an email via MCP tool calls**. **No email is ever sent.**
 
-The app is deployed on **Vercel** and shared as a **public link for review by NextLeap mentors**. Mentors can watch the agents work, step by step.
+The app is deployed on **Vercel** and shared as a **public link anyone can open**. Visitors can watch the agents work, step by step.
 
 ## 2. Problem Statement
 
@@ -58,7 +58,7 @@ The workflow simulates a real Product + Support loop:
 | G7 | After approval, call MCP tools to **append** a structured entry to the Pulse Log and **create** an email draft. Never send. |
 | G8 | **Run automatically every week** on a schedule, with a manual "Run now" for demos. |
 | G9 | **Make the agentic workflow visible**: a live view of each agent's status, reasoning summary, tool calls and handoffs, during a run and replayable afterwards. |
-| G10 | Be **publicly viewable by mentors** through a shared Vercel URL, with no login needed to view. Admin actions are protected. |
+| G10 | Be **publicly viewable** through a shared Vercel URL, with no login needed to view. Admin actions are protected. |
 
 ### 3.2 Non-Goals
 - Sending any email, or posting anything outside the app.
@@ -76,7 +76,7 @@ The workflow simulates a real Product + Support loop:
 | **Priya, Product Manager** | A quick weekly read on what users are struggling with | Weekly Product Pulse (themes, quotes, observation, 3 action ideas) |
 | **Arjun, Support Lead** | A consistent, accurate answer to a fee question that keeps coming up | Fee Explainer snippet ready to paste into tickets or macros |
 | **Operator / Admin** (the project owner) | Confidence that nothing goes out without being checked | Approval page with exact MCP payloads; Run now; passcode-protected |
-| **NextLeap Mentor** (reviewer) | To understand and evaluate how the system works, quickly | A public dashboard: latest pulse, the live agent workflow view, MCP tool-call log, Pulse Log, email drafts, run history |
+| **Visitor** (anyone with the link) | To understand and evaluate how the system works, quickly | A public dashboard: latest pulse, the live agent workflow view, MCP tool-call log, Pulse Log, email drafts, run history |
 
 ## 5. User Stories
 
@@ -88,9 +88,9 @@ The workflow simulates a real Product + Support loop:
 6. As an **Operator**, I want the workflow to run by itself every week so I don't have to remember.
 7. As an **Operator**, I want to approve, edit or reject each action before it happens.
 8. As an **Operator**, I want a "Run now" button so I can demo a full run on demand.
-9. As a **Mentor**, I want to watch the agents work (who is doing what, which tools they call, how they hand off) so I can judge the agentic design.
-10. As a **Mentor**, I want to see the exact MCP requests and responses so I can verify that MCP is really used and gated.
-11. As a **Mentor**, I want to browse past runs so I can review results even when no run is in progress.
+9. As a **Visitor**, I want to watch the agents work (who is doing what, which tools they call, how they hand off) so I can judge the agentic design.
+10. As a **Visitor**, I want to see the exact MCP requests and responses so I can verify that MCP is really used and gated.
+11. As a **Visitor**, I want to browse past runs so I can review results even when no run is in progress.
 
 ## 6. System Overview
 
@@ -244,7 +244,7 @@ Last checked: {date}
 | AP-2 | The approval page shows the weekly pulse, the fee explainer, and the **exact MCP tool-call payloads** (`append_to_doc` arguments; `create_email_draft` arguments). |
 | AP-3 | Options for each action: **Approve**, **Edit** (edit, re-validate, re-preview), **Reject** (no action; logged). |
 | AP-4 | Doc and email are approved **separately**. |
-| AP-5 | Approve, Edit, Reject and Run now require the **admin passcode**. Mentors without it see a read-only view with the buttons disabled and a note explaining why. |
+| AP-5 | Approve, Edit, Reject and Run now require the **admin passcode**. Visitors without it see a read-only view with the buttons disabled and a note explaining why. |
 | AP-6 | Each decision is logged with timestamp, decision and payload hash, and shown in the run's audit trail. |
 | AP-7 | A run waiting for approval stays waiting indefinitely; no timeout auto-approves anything. |
 | AP-8 | Each action's Approve button sits under a **plain confirmation sentence** saying exactly what will happen, filled in with the real values. Doc: "Approve appending the Week of {date} entry to the Pulse Log." Email: "Approve creating an email draft to {recipients} with the subject '{subject}'. It will not be sent." The sentence updates after an edit. |
@@ -400,7 +400,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | MCP actions without approval | 0 |
 | Emails sent | 0 (no send capability exists) |
 | Scheduled runs that complete (to the approval step) | ≥ 95% |
-| Mentor can understand the workflow from the live view without help | Qualitative, from mentor feedback |
+| A visitor can understand the workflow from the live view without help | Qualitative, from visitor feedback |
 
 ## 15. Demo Script (≤ 3 min)
 
@@ -459,7 +459,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | M4 | Live workflow view | Graph + timeline update live; playback of finished runs; visitors' Run now plays the latest run |
 | M5 | Approval + MCP | Approval page; MCP server + client; Pulse Log and Drafts pages; tool-call log |
 | M6 | Hardening | Rate limits, error states, accessibility pass, cost display |
-| M7 | Deliverables | README, screenshots, demo video, committed deliverable copies, mentor link shared |
+| M7 | Deliverables | README, screenshots, demo video, committed deliverable copies, public link shared |
 
 ## 20. Future Enhancements (v2+)
 

@@ -14,7 +14,7 @@ This document describes **how** the system in the PRD is built: its components, 
 ## 1. Context
 
 ```
-   Mentors (public, read-only)          Admin (passcode)
+   Visitors (public, read-only)         Admin (passcode)
               │                               │
               ▼                               ▼
    ┌───────────────────────────────────────────────────────────────┐
@@ -417,7 +417,7 @@ Tests control time, randomness and remote responses so they are deterministic `[
 Agents get only read or propose tools. Real MCP calls run in the approval handler using hash-bound payloads. *Consequence:* the approval gate is enforced by the structure of the code, not by prompting, and it stays easy to audit.
 
 **ADR-2: Web approval page, passcode-protected.**
-It replaces the CLI and Streamlit options. It meets `[AP-1..5]` and works for remote mentors.
+It replaces the CLI and Streamlit options. It meets `[AP-1..5]` and works for remote reviewers and visitors.
 
 **ADR-3: An in-app MCP server, with Google as an optional mirror.**
 It shows real MCP (client ↔ server over Streamable HTTP) and works on a public link with no Google setup. When Google credentials are added, the same two tools also write to a real Google Doc and Gmail drafts, so reviewers can see real targets without the in-app record depending on Google.
