@@ -1,0 +1,177 @@
+"use client";
+
+import { Check, FileText, Gavel, Loader2, Mail } from "lucide-react";
+import { useEffect, useState } from "react";
+import { cn } from "@/lib/utils";
+import { APPROVAL_CONTINUE_EVENT } from "./playback-events";
+
+type Stage = "pending" | "writing" | "saved";
+
+const LINE_MS = 35;
+
+/**
+ * The approval step inside a run playback: shows exactly what the run appends to the Google Doc
+ * and saves as a Gmail draft. Approving here only continues the playback; nothing is written.
+ */
+export function ApprovalDemo({
+  docText,
+  email,
+  docUrl,
+}: {
+  docText: string;
+  email: { to: string[]; subject: string; body: string } | null;
+  docUrl?: string | null;
+}) {
+  const [stage, setStage] = useState<Stage>("pending");
+  const [shown, setShown] = useState(0);
+  const lines = docText.replaceAll("**", "").split("\n");
+
+  // Pressing play in the player also counts as approving.
+  useEffect(() => {
+    const onContinue = () => setStage("saved");
+    window.addEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
+    return () => window.removeEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
+  }, []);
+
+  // While writing, reveal the doc entry line by line, then mark both as saved and continue the run.
+  useEffect(() => {
+    if (stage !== "writing") return;
+    if (shown < lines.length) {
+      const t = setTimeout(() => setShown((n) => n + 1), LINE_MS);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => window.dispatchEvent(new Event(APPROVAL_CONTINUE_EVENT)), 600);
+    return () => clearTimeout(t);
+  }, [stage, shown, lines.length]);
+
+  const visibleLines = stage === "pending" ? lines : stage === "saved" ? lines : lines.slice(0, shown);
+
+  return (
+    <section aria-label="Approval" className="rounded-2xl border border-amber-200 bg-amber-50/40 p-6 shadow-card">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className={cn("grid size-10 place-items-center rounded-xl bg-gate text-amber-950", stage === "pending" && "gate-waiting")}>
+            <Gavel className="size-5" aria-hidden />
+          </span>
+          <div>
+            <h2 className="font-heading text-lg font-semibold text-ink">Approval</h2>
+            <p className="text-sm text-slate-600">
+              {stage === "pending" ? "Approve to add this week’s entry to the Google Doc and save the email draft." : stage === "writing" ? "Writing…" : "Saved."}
+            </p>
+          </div>
+        </div>
+        {stage === "pending" ? (
+          <button
+            type="button"
+            onClick={() => setStage("writing")}
+            className="inline-flex items-center gap-2 rounded-full bg-emerald-brand px-5 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)]"
+          >
+            <Check className="size-4" aria-hidden /> Approve
+          </button>
+        ) : stage === "writing" ? (
+          <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600">
+            <Loader2 className="size-4 animate-spin" aria-hidden /> Saving
+          </span>
+        ) : (
+          <span className="pop-in inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200">
+            <Check className="size-4" aria-hidden /> Saved
+          </span>
+        )}
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Google Doc */}
+        <div className="overflow-hidden rounded-xl bg-white shadow-raised ring-1 ring-line">
+          <div className="flex items-center justify-between gap-2 border-b border-line bg-slate-50 px-4 py-2.5">
+            <p className="flex items-center gap-2 text-sm font-medium text-ink">
+              <span className="grid size-6 place-items-center rounded bg-[#4285f4] text-white">
+                <FileText className="size-3.5" aria-hidden />
+              </span>
+              Groww Pulse Log
+              <span className="text-xs font-normal text-slate-500">Google Docs</span>
+            </p>
+            <StatusChip stage={stage} pending="Will append" done="Appended" />
+          </div>
+          <div className="max-h-[420px] overflow-y-auto bg-slate-100 p-4">
+            <div className="mx-auto min-h-64 max-w-xl bg-white px-8 py-6 font-[Arial,sans-serif] text-[13px] leading-relaxed text-slate-800 shadow-sm">
+              <div className="mb-4 space-y-1.5" aria-hidden>
+                <div className="h-2 w-3/4 rounded bg-slate-100" />
+                <div className="h-2 w-2/3 rounded bg-slate-100" />
+              </div>
+              <div
+                className={cn(
+                  "whitespace-pre-wrap rounded-sm transition-colors duration-500",
+                  stage === "pending" && "border-l-2 border-dashed border-amber-400 pl-3 text-slate-500",
+                  stage !== "pending" && "border-l-2 border-emerald-400 bg-emerald-50/50 pl-3",
+                )}
+              >
+                {visibleLines.map((line, i) => (
+                  <p key={i} className={cn(line.startsWith("Week of") && "text-base font-bold text-ink", stage === "writing" && "animate-in fade-in duration-200")}>
+                    {line || " "}
+                  </p>
+                ))}
+                {stage === "writing" && <span className="inline-block h-4 w-0.5 animate-pulse bg-ink align-middle" aria-hidden />}
+              </div>
+            </div>
+          </div>
+          {stage === "saved" && docUrl && (
+            <a href={docUrl} target="_blank" rel="noreferrer" className="block border-t border-line px-4 py-2.5 text-sm font-semibold text-agent-deep hover:bg-slate-50">
+              Open the Google Doc ↗
+            </a>
+          )}
+        </div>
+
+        {/* Gmail draft */}
+        {email && (
+          <div className="flex flex-col overflow-hidden rounded-xl bg-white shadow-raised ring-1 ring-line">
+            <div className="flex items-center justify-between gap-2 bg-slate-800 px-4 py-2.5 text-sm text-white">
+              <p className="flex items-center gap-2 font-medium">
+                <Mail className="size-4" aria-hidden /> Draft
+                <span className="text-xs font-normal text-slate-300">Gmail</span>
+              </p>
+              <StatusChip stage={stage} pending="Will save" done="Saved to Drafts" dark />
+            </div>
+            <dl className="divide-y divide-line border-b border-line text-sm">
+              <div className="flex gap-3 px-4 py-2">
+                <dt className="w-14 shrink-0 text-slate-500">To</dt>
+                <dd className="min-w-0 truncate text-ink">{email.to.join(", ")}</dd>
+              </div>
+              <div className="flex gap-3 px-4 py-2">
+                <dt className="w-14 shrink-0 text-slate-500">Subject</dt>
+                <dd className="min-w-0 text-ink">{email.subject}</dd>
+              </div>
+            </dl>
+            <div
+              className={cn(
+                "relative max-h-[340px] flex-1 overflow-hidden whitespace-pre-wrap px-4 py-3 text-[13px] leading-relaxed text-slate-700 transition-opacity duration-700",
+                stage === "pending" ? "opacity-60" : "opacity-100",
+              )}
+            >
+              {email.body.replaceAll("**", "").replace(/^#{1,6} /gm, "").replace(/^_(.*)_$/gm, "$1")}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white" aria-hidden />
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function StatusChip({ stage, pending, done, dark }: { stage: Stage; pending: string; done: string; dark?: boolean }) {
+  if (stage === "saved")
+    return (
+      <span className="pop-in inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
+        <Check className="size-3" aria-hidden /> {done}
+      </span>
+    );
+  return (
+    <span
+      className={cn(
+        "rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1",
+        dark ? "bg-slate-700 text-amber-200 ring-slate-600" : "bg-amber-50 text-amber-800 ring-amber-200",
+      )}
+    >
+      {stage === "writing" ? "Saving…" : pending}
+    </span>
+  );
+}

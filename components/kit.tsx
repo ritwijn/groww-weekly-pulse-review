@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export function Panel({ className, children, as: Tag = "section", ...rest }: { className?: string; children: ReactNode; as?: "section" | "div" | "article" } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <Tag className={cn("rounded-2xl border border-line bg-white shadow-card", className)} {...rest}>
+    <Tag className={cn("rounded-[22px] bg-white shadow-card ring-1 ring-black/[0.04]", className)} {...rest}>
       {children}
     </Tag>
   );

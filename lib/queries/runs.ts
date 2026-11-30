@@ -8,8 +8,10 @@ import { latestProposals } from "@/lib/proposals";
 
 const { runs, llmUsage, mcpCalls, approvals, proposals, artifacts, docEntries, emailDrafts } = schema;
 
-export async function listRuns(limit = 50) {
-  const rows = await db().select().from(runs).orderBy(desc(runs.startedAt)).limit(limit);
+/** Runs, newest first. `visitor` hides failed runs and local test runs. */
+export async function listRuns(limit = 50, { visitor = false }: { visitor?: boolean } = {}) {
+  const all = await db().select().from(runs).orderBy(desc(runs.startedAt)).limit(visitor ? limit * 3 : limit);
+  const rows = visitor ? all.filter((r) => r.trigger !== "local" && r.state !== "FAILED" && r.state !== "NEEDS_ATTENTION").slice(0, limit) : all;
   const fee = await db()
     .select({ runId: artifacts.runId, json: artifacts.json })
     .from(artifacts)
@@ -40,6 +42,15 @@ export async function latestCompletedRunWithOutputs() {
     if (pulse && expl && ["AWAITING_APPROVAL", "COMPLETED"].includes(r.state)) return { run: r, pulse, explainer: expl };
   }
   return null;
+}
+
+/** Google links for the doc entry and draft a run produced (null when Google wasn't connected). */
+export async function runGoogleLinks(runId: string) {
+  const [[doc], [draft]] = await Promise.all([
+    db().select({ url: docEntries.externalUrl }).from(docEntries).where(eq(docEntries.runId, runId)).orderBy(desc(docEntries.createdAt)).limit(1),
+    db().select({ url: emailDrafts.externalUrl }).from(emailDrafts).where(eq(emailDrafts.runId, runId)).orderBy(desc(emailDrafts.createdAt)).limit(1),
+  ]);
+  return { docUrl: doc?.url ?? null, draftUrl: draft?.url ?? null };
 }
 
 export async function getRunDetail(runId: string) {

@@ -70,7 +70,6 @@ export function AdminControl({ isAdmin }: { isAdmin: boolean }) {
 
   return (
     <div className="flex items-center gap-2">
-      <Badge variant="outline">Read-only view</Badge>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger render={<Button variant="outline" size="sm" />}>Admin login</DialogTrigger>
         <DialogContent>

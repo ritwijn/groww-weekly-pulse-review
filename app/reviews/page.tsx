@@ -40,7 +40,7 @@ function pageHref(filters: ReviewFilters, page: number): string {
   return qs ? `/reviews?${qs}` : "/reviews";
 }
 
-const downloadBtn = "inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-semibold text-ink shadow-card hover:bg-slate-50";
+const downloadBtn = "inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-2 text-sm font-semibold text-ink shadow-card hover:bg-slate-50";
 
 export default function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
   return (
@@ -156,7 +156,7 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
               <Link href="/reviews" className="rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-deep hover:bg-emerald-50">
                 Reset filters
               </Link>
-              <button type="submit" className="rounded-lg bg-emerald-brand px-4 py-1.5 text-xs font-semibold text-ink shadow-sm">
+              <button type="submit" className="rounded-full bg-emerald-brand px-4 py-1.5 text-xs font-semibold text-ink shadow-sm">
                 Apply
               </button>
             </div>

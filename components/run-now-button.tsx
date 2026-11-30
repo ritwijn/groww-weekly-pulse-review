@@ -10,13 +10,24 @@ import { cn } from "@/lib/utils";
  * Run now. Admins start a real run (after a confirmation showing the last run's cost);
  * without the admin session it plays the latest stored run, so visitors never spend tokens.
  */
-export function RunNowButton({ isAdmin, compact, lastCostUsd }: { isAdmin: boolean; compact?: boolean; lastCostUsd?: number }) {
+export function RunNowButton({
+  isAdmin,
+  compact,
+  lastCostUsd,
+  playRunId,
+}: {
+  isAdmin: boolean;
+  compact?: boolean;
+  lastCostUsd?: number;
+  /** For visitors: the run to play. A fresh `play` value each click restarts the playback. */
+  playRunId?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const start = () => {
     if (!isAdmin) {
-      router.push("/run");
+      router.push(playRunId ? `/runs/${playRunId}?play=${Date.now()}` : "/run");
       return;
     }
     const cost = lastCostUsd && lastCostUsd > 0 ? `about $${lastCostUsd.toFixed(2)}` : "roughly $2";
@@ -39,8 +50,8 @@ export function RunNowButton({ isAdmin, compact, lastCostUsd }: { isAdmin: boole
       disabled={pending}
       onClick={start}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-3.5 py-1.5 text-xs font-semibold text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-        !compact && "rounded-xl px-5 py-2.5 text-sm",
+        "inline-flex items-center gap-1.5 rounded-full bg-emerald-brand px-3.5 py-1.5 text-xs font-semibold text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+        !compact && "h-12 px-7 text-[15px]",
       )}
     >
       <Play className="size-4" aria-hidden />

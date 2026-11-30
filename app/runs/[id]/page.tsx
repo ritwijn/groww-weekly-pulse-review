@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { ExplainerView } from "@/components/explainer-view";
 import { MetricCard, Panel, Pill, ShareBar } from "@/components/kit";
+import { ApprovalDemo } from "@/components/approval-demo";
+import { PlaybackStage } from "@/components/playback-stage";
 import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +19,9 @@ import { db } from "@/lib/db";
 import { readEvents } from "@/lib/events";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { getRunOverview } from "@/lib/queries/dashboard";
-import { getRunDetail } from "@/lib/queries/runs";
+import { getRunDetail, runGoogleLinks } from "@/lib/queries/runs";
+import { AppendToDocArgs, CreateEmailDraftArgs } from "@/lib/mcp/contracts";
+import { docEntryText } from "@/lib/mcp/doc-text";
 import type { RunStateName } from "@/lib/ui/status";
 
 export const metadata: Metadata = { title: "Run" };
@@ -34,7 +38,8 @@ export default function RunPage({ params, searchParams }: PageProps<"/runs/[id]"
 
 async function RunDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
-  const autoplay = (await searchParams).play === "1";
+  const play = (await searchParams).play;
+  const autoplay = typeof play === "string" && play.length > 0;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const detail = await getRunDetail(id);
   if (!detail) notFound();
@@ -52,12 +57,54 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         ? `doc ${proposals.doc?.status ?? "—"} · email ${proposals.email?.status ?? "—"}`
         : "not reached";
 
+  if (autoplay) {
+    const workflow = <LiveWorkflow key={play} runId={id} initialEvents={events} initialActive={false} autoplay />;
+    const docArgs = AppendToDocArgs.safeParse(proposals.doc?.payload);
+    const emailArgs = CreateEmailDraftArgs.safeParse(proposals.email?.payload);
+    const links = await runGoogleLinks(id);
+    const approval = docArgs.success ? (
+      <ApprovalDemo
+        docText={docEntryText(docArgs.data).trim()}
+        email={emailArgs.success ? { to: emailArgs.data.to, subject: emailArgs.data.subject, body: emailArgs.data.body_markdown } : null}
+        docUrl={links.docUrl}
+      />
+    ) : undefined;
+    const results =
+      insights && pulse && explainer && overview ? (
+        <section aria-label="Results" className="space-y-4">
+          <h2 className="font-heading text-2xl font-semibold text-ink">Results</h2>
+          <div className="grid gap-6 xl:grid-cols-12">
+            <Panel className="p-6 xl:col-span-7">
+              <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Weekly Product Pulse · Week of {insights.run_date}</h3>
+              <PulseView insights={insights} draft={pulse.draft} markdown={pulse.markdown} quotes={overview.quotes} />
+            </Panel>
+            <Panel className="h-fit p-6 xl:col-span-5">
+              <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Fee explainer</h3>
+              <ExplainerView explainer={explainer.explainer} />
+            </Panel>
+          </div>
+          <p className="text-sm">
+            <Link href={`/runs/${id}`} className="font-medium text-agent-deep underline underline-offset-4">
+              See the full trace
+            </Link>
+          </p>
+        </section>
+      ) : (
+        <Panel className="p-6 text-sm text-slate-600">This run didn&rsquo;t produce a pulse.</Panel>
+      );
+    return (
+      <>
+        <h1 className="mb-6 pt-4 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">Running the agents</h1>
+        <PlaybackStage key={play} workflow={workflow} approval={approval} results={results} />
+      </>
+    );
+  }
+
   return (
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Execution trace · #{run.id.slice(0, 8)}</h1>
-          {!autoplay && (
           <div className="mt-2">
             <RunStatus
               state={run.state as RunStateName}
@@ -68,7 +115,6 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
               trigger={run.trigger}
             />
           </div>
-          )}
         </div>
         {(run.state === "AWAITING_APPROVAL" || proposals.doc || proposals.email) && (
           <Link href={`/runs/${id}/approve`} className={buttonVariants({ className: "bg-gate text-amber-950 hover:bg-amber-400" })}>
@@ -100,7 +146,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         </TabsList>
 
         <TabsContent value="workflow">
-          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} autoplay={autoplay} />
+          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} />
         </TabsContent>
 
         <TabsContent value="insights" className="space-y-6">

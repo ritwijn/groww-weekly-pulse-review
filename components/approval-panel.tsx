@@ -103,7 +103,7 @@ export function ApprovalPanel({
   };
 
   return (
-    <section aria-labelledby={`${action}-title`} className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+    <section aria-labelledby={`${action}-title`} className="overflow-hidden rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-card">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-slate-50/60 p-5">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-agent-deep ring-1 ring-indigo-100">
@@ -183,7 +183,7 @@ export function ApprovalPanel({
                 </label>
                 <Textarea id={`${action}-edit`} value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-72 font-mono text-xs" />
                 <div className="flex gap-2">
-                  <button type="button" onClick={saveEdit} disabled={pending} className="rounded-lg bg-agent px-3.5 py-2 text-sm font-semibold text-white hover:bg-agent-deep disabled:opacity-50">
+                  <button type="button" onClick={saveEdit} disabled={pending} className="rounded-full bg-agent px-3.5 py-2 text-sm font-semibold text-white hover:bg-agent-deep disabled:opacity-50">
                     Save new version
                   </button>
                   <button type="button" onClick={() => setEditing(false)} disabled={pending} className="rounded-lg px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">
@@ -207,7 +207,7 @@ export function ApprovalPanel({
                       type="button"
                       onClick={() => setEditing(true)}
                       disabled={!isAdmin || pending}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100 disabled:opacity-40"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100 disabled:opacity-40"
                     >
                       <PencilLine className="size-4" aria-hidden /> Edit
                     </button>
@@ -217,7 +217,7 @@ export function ApprovalPanel({
                   type="button"
                   onClick={approve}
                   disabled={!isAdmin || pending || blocked}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-4 py-2 text-sm font-semibold text-ink shadow-sm hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-emerald-brand px-4 py-2 text-sm font-semibold text-ink shadow-sm hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] disabled:opacity-40"
                 >
                   <Check className="size-4" aria-hidden />
                   {proposal.status === "approved" ? "Retry MCP call" : action === "doc" ? "Approve & append via MCP" : "Approve & save draft via MCP"}
