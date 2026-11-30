@@ -9,6 +9,7 @@ import { ApprovalPanel, type Guardrail } from "@/components/approval-panel";
 import { Panel, Pill } from "@/components/kit";
 import { Markdown } from "@/components/markdown";
 import { RunStatus } from "@/components/run-status";
+import { docDestinations, draftDestinations, SavedTo } from "@/components/saved-to";
 import { appConfig } from "@/config/app";
 import { isAdmin } from "@/lib/auth/session";
 import { containsPii } from "@/lib/collect/pii";
@@ -16,7 +17,7 @@ import { db, schema } from "@/lib/db";
 import { formatDateTimeIst } from "@/lib/format";
 import type { AppendToDocArgs, CreateEmailDraftArgs } from "@/lib/mcp/contracts";
 import { latestProposals, TOOL_FOR_ACTION } from "@/lib/proposals";
-import { getRunDetail } from "@/lib/queries/runs";
+import { getRunDetail, runOutputs } from "@/lib/queries/runs";
 import { countWords } from "@/lib/render/markdown";
 import { getRun } from "@/lib/runs/lifecycle";
 import { docConfirmation, emailConfirmation } from "@/lib/ui/confirm";
@@ -95,6 +96,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
     .from(schema.docEntries)
     .where(and(eq(schema.docEntries.weekOf, docPayload.date), eq(schema.docEntries.allowDuplicate, false)));
   const duplicateWeek = existing.length > 0 && proposals.doc.status === "pending";
+  const outputs = await runOutputs(id);
 
   const toPanel = (p: NonNullable<typeof proposals.doc>) => ({
     id: p.id,
@@ -144,6 +146,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           proposal={toPanel(proposals.doc)}
           confirmation={docConfirmation(docPayload, { duplicate: duplicateWeek })}
           guardrails={docGuardrails}
+          outcome={<SavedTo title="Logged" destinations={docDestinations(outputs.doc)} />}
           duplicateWeek={duplicateWeek}
           isAdmin={admin}
           preview={
@@ -183,19 +186,8 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           proposal={toPanel(proposals.email)}
           confirmation={emailConfirmation(emailPayload)}
           guardrails={emailGuardrails}
+          outcome={<SavedTo title="Draft saved" destinations={draftDestinations(outputs.draft)} />}
           isAdmin={admin}
-          notice={
-            <div className="flex gap-3 rounded-xl bg-indigo-50 p-4 ring-1 ring-indigo-200">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-agent-deep" aria-hidden />
-              <div>
-                <p className="text-sm font-semibold text-ink">Drafts only</p>
-                <p className="text-sm text-slate-700">
-                  The system has <span className="font-semibold underline">no email-sending capability</span>: no send tool, no mail provider, no
-                  &ldquo;sent&rdquo; status. Approving saves a draft for someone to copy by hand.
-                </p>
-              </div>
-            </div>
-          }
           preview={
             <div className="space-y-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">

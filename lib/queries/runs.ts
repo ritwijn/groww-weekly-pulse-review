@@ -44,13 +44,28 @@ export async function latestCompletedRunWithOutputs() {
   return null;
 }
 
-/** Google links for the doc entry and draft a run produced (null when Google wasn't connected). */
-export async function runGoogleLinks(runId: string) {
+/** The doc entry and email draft a run produced, with their Google links (null when Google wasn't connected). */
+export async function runOutputs(runId: string) {
   const [[doc], [draft]] = await Promise.all([
-    db().select({ url: docEntries.externalUrl }).from(docEntries).where(eq(docEntries.runId, runId)).orderBy(desc(docEntries.createdAt)).limit(1),
-    db().select({ url: emailDrafts.externalUrl }).from(emailDrafts).where(eq(emailDrafts.runId, runId)).orderBy(desc(emailDrafts.createdAt)).limit(1),
+    db()
+      .select({ weekOf: docEntries.weekOf, externalUrl: docEntries.externalUrl })
+      .from(docEntries)
+      .where(eq(docEntries.runId, runId))
+      .orderBy(desc(docEntries.createdAt))
+      .limit(1),
+    db()
+      .select({ id: emailDrafts.id, subject: emailDrafts.subject, externalUrl: emailDrafts.externalUrl })
+      .from(emailDrafts)
+      .where(eq(emailDrafts.runId, runId))
+      .orderBy(desc(emailDrafts.createdAt))
+      .limit(1),
   ]);
-  return { docUrl: doc?.url ?? null, draftUrl: draft?.url ?? null };
+  return { doc: doc ? { weekOf: String(doc.weekOf), externalUrl: doc.externalUrl } : null, draft: draft ?? null };
+}
+
+export async function runGoogleLinks(runId: string) {
+  const { doc, draft } = await runOutputs(runId);
+  return { docUrl: doc?.externalUrl ?? null, draftUrl: draft?.externalUrl ?? null };
 }
 
 export async function getRunDetail(runId: string) {

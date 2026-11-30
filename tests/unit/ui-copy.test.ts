@@ -139,3 +139,17 @@ describe("Google targets", async () => {
     expect(msg.endsWith("Hi ₹")).toBe(true);
   });
 });
+
+describe("saved destinations", async () => {
+  const { docDestinations, draftDestinations } = await import("@/components/saved-to");
+  it("lists the in-app record, plus Google when it was written there", () => {
+    expect(docDestinations({ weekOf: "2026-11-30", externalUrl: null }).map((d) => d.label)).toEqual(["Pulse Log"]);
+    const withGoogle = docDestinations({ weekOf: "2026-11-30", externalUrl: "https://docs.google.com/document/d/x/edit" });
+    expect(withGoogle.map((d) => [d.label, d.href])).toEqual([
+      ["Pulse Log", "/pulse-log#week-2026-11-30"],
+      ["Google Doc", "https://docs.google.com/document/d/x/edit"],
+    ]);
+    expect(draftDestinations({ id: "d1", subject: "S", externalUrl: "https://mail.google.com/x" }).map((d) => d.label)).toEqual(["Email draft", "Gmail"]);
+    expect(draftDestinations(null)).toEqual([]);
+  });
+});

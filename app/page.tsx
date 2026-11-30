@@ -8,12 +8,14 @@ import { HeaderRunNow } from "@/components/header-run-now";
 import { Panel, Pill } from "@/components/kit";
 import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
+import { docDestinations, draftDestinations, SavedTo } from "@/components/saved-to";
 import { DataSummary } from "@/components/data-summary";
 import { STEP_INTROS, STEP_TITLES, StageList, type WeekStep } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { isAdmin } from "@/lib/auth/session";
 import { getDashboardRuns, getRunOverview } from "@/lib/queries/dashboard";
+import { runOutputs } from "@/lib/queries/runs";
 import { countWords } from "@/lib/render/markdown";
 import type { RunStateName } from "@/lib/ui/status";
 
@@ -152,6 +154,8 @@ async function Dashboard() {
   const { run } = latest;
   const waiting = run.state === "AWAITING_APPROVAL";
 
+  const outputs = shown ? await runOutputs(shown.run.id) : { doc: null, draft: null };
+  const saved = [...docDestinations(outputs.doc), ...draftDestinations(outputs.draft)];
   const state = run.state as RunStateName;
   const steps = weekSteps(state, latest, shown);
   const failed = state === "FAILED" || state === "NEEDS_ATTENTION";
@@ -201,6 +205,8 @@ async function Dashboard() {
           </>
         }
       />
+
+      {saved.length > 0 && <SavedTo title={`Saved for the week of ${shown?.insights?.run_date ?? ""}`} destinations={saved} />}
 
       {shown?.insights && shown.pulse && shown.explainer ? (
         <div className="grid gap-6 xl:grid-cols-12">
