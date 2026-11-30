@@ -15,7 +15,7 @@ Every Monday at 09:00 IST (or when an admin clicks **Run now**), a team of AI ag
 5. **Writes** a ≤250-word weekly pulse and a ≤6-bullet fee explainer with 2 official sources.
 6. **Checks**: the QA Critic and the code validators send fixes back to the writers (up to 2 rounds).
 7. **Proposes** two MCP actions (a Pulse Log entry and an email draft) and **waits for an admin to approve each one**.
-8. After approval, the app's **MCP client calls the app's MCP server**, which appends to the Pulse Log and saves an email draft. **No email is ever sent.**
+8. After approval, the app's **MCP client calls the app's MCP server**, which appends to the Pulse Log and saves an email draft. If Google is connected, the same tools also append to a **real Google Doc** and save a **real Gmail draft**. **No email is ever sent.**
 
 Mentors can watch the agents work on each run's page. **Run now** starts a real run only for an admin (passcode); without the passcode it plays the latest stored run, so visitors never spend LLM tokens.
 
@@ -34,13 +34,14 @@ Mentors can watch the agents work on each run's page. **Run now** starts a real 
 | MCP server with exactly two tools, `append_to_doc` and `create_email_draft` (bearer-protected) | `app/api/mcp/route.ts` |
 | MCP client: `tools/list` (fails closed on unexpected tools) then `tools/call`; every request/response logged | `lib/mcp/client.ts` |
 | The only caller of the client: the approved-proposal executor | `lib/pipeline/execute.ts` |
-| Results | **Pulse Log** (`/pulse-log`) and **Email Drafts** (`/drafts`, labeled "Draft, not sent") |
+| Optional Google mirror: Docs `batchUpdate` and Gmail `drafts.create` only | `lib/google/client.ts` |
+| Results | **Pulse Log** (`/pulse-log`) and **Email Drafts** (`/drafts`), with Google Docs / Gmail links when connected |
 
 Agents never hold MCP tools. The Publisher agent can only *queue* proposals; a static test (`tests/unit/safety-guards.test.ts`) fails the build if any send-style code appears or if MCP is called from anywhere else.
 
 ## Identified fee issue
 
-Filled in from the first completed run (the About page always shows the latest one). Candidate with verified official sources: **DP charges** on selling shares.
+From the latest completed run (week of 2026-11-30; the About page always shows the current one): **Brokerage vs. statutory charges on trades** (91 mentions). Users think Groww hides brokerage and takes large unexplained amounts per order; the total usually also includes statutory charges (STT, exchange fees, GST, stamp duty) itemised in the contract note.
 
 ## Sources
 
@@ -56,13 +57,13 @@ The Explainer Writer may also fetch pages from the official-domain allow-list (`
 
 ## Tech
 
-Next.js 16 (App Router) · TypeScript · Tailwind + shadcn/ui · Neon Postgres + Drizzle · Vercel Workflow (durable steps + approval hooks) · Vercel AI SDK with **Groq** (`openai/gpt-oss-120b` for agents, `openai/gpt-oss-20b` for classification; free tier) and optional **Claude** per agent · MCP TypeScript SDK v2.
+Next.js 16 (App Router) · TypeScript · Tailwind + shadcn/ui · Neon Postgres + Drizzle · Vercel Workflow (durable steps + approval hooks) · Vercel AI SDK with **Claude Opus 5.5** (`claude-opus-5-5`, adaptive thinking; Groq selectable per agent) · MCP TypeScript SDK v2. A full run takes about 7 minutes and costs about $1.90.
 
 Design docs: [PRD](docs/PRD.md) · [Architecture](docs/architecture.md) · [Implementation plan](docs/implementation.md) · [Code quality](docs/code-quality.md)
 
 ## Running locally
 
-Requirements: Node 22+, a Neon (or any Postgres) database, a Groq API key.
+Requirements: Node 22+, a Neon (or any Postgres) database, an Anthropic API key (use a separate workspace with a spend limit).
 
 ```bash
 npm install
@@ -87,15 +88,27 @@ Useful scripts:
 | Name | Purpose |
 |---|---|
 | `DATABASE_URL` | Postgres connection string (set automatically by the Vercel Neon integration) |
-| `GROQ_API_KEY` | Groq API key (agents and classification) |
-| `ANTHROPIC_API_KEY` | Optional: only if an agent in `config/app.ts` is switched to Claude |
+| `ANTHROPIC_API_KEY` | Claude API key (all agents and classification) |
+| `GROQ_API_KEY` | Optional: only if an agent in `config/app.ts` is switched to Groq |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_DOC_ID` | Optional: all four enable the Google Doc + Gmail draft mirror (see below) |
 | `ADMIN_PASSCODE_HASH` | Output of `npm run hash-passcode` |
 | `SESSION_SECRET`, `CRON_SECRET`, `MCP_INTERNAL_TOKEN` | Random strings, 32+ characters |
 | `APP_BASE_URL` | Public URL of the app (the MCP client calls `<APP_BASE_URL>/api/mcp`) |
 
+## Google Doc + Gmail drafts (optional)
+
+Without this, approved actions go to the in-app Pulse Log and Drafts only. With it, they also go to a real Google Doc and your Gmail drafts (never sent).
+
+1. In Google Cloud Console, create a project and enable the **Google Docs API** and the **Gmail API**.
+2. Configure the OAuth consent screen (External) and add your Google account as a test user. In Testing mode, refresh tokens expire after 7 days; publish the app to avoid that.
+3. Create an OAuth client of type **Desktop app**. Put its ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. Create a Google Doc and put its URL in `.env` as `GOOGLE_DOC_ID`.
+5. Run `npm run google:auth`, open the link, and allow access. The refresh token is written to `.env` (it isn't printed).
+6. For production, add the same four variables in Vercel.
+
 ## Deploying
 
-Push to `main`; Vercel builds and deploys. `vercel.json` schedules the weekly run (`30 3 * * 1` UTC = Monday 09:00 IST; on the Hobby plan it fires within that hour). Apply migrations to production with `DATABASE_URL=<production direct URL> npm run db:migrate`.
+Push to `main`; Vercel builds and deploys. `vercel.json` schedules the weekly run (`30 3 * * 1` UTC = Monday 09:00 IST; on the Hobby plan it fires within that hour). Apply migrations to production with `DATABASE_URL=<production direct URL> npm run db:migrate`, and load the source library with `DATABASE_URL=<production direct URL> npm run db:seed`.
 
 ## Security notes
 
@@ -104,7 +117,7 @@ Push to `main`; Vercel builds and deploys. `vercel.json` schedules the weekly ru
 - Review text is PII-scrubbed before storage and again before any event is stored; reviewer names are never kept.
 - Agents treat review text as data; they have no side-effect tools; MCP runs only from approved, fingerprint-bound payloads.
 - Production responses carry CSP, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and a restrictive permissions policy.
-- Free LLM quota is protected by a 2-per-day cap on manual runs and a per-run token budget.
+- LLM spend is protected: only admins can start runs (max 2 manual runs a day, each confirmed with its expected cost), visitors' **Run now** plays back the latest run, and each run has a token budget.
 
 ## Deliverables
 
