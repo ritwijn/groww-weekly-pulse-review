@@ -46,3 +46,6 @@ pnpm-debug.log*
 .admin-passcode.txt
 .env*
 /.swc
+
+# Design source files (local only)
+*.zip
