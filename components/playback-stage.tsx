@@ -8,7 +8,18 @@ import { STEP_INTROS, STEP_TITLES, StageBar } from "./week-steps";
  * Shows the workflow first, the approval step when the playback reaches the gate, and the results
  * only once the playback has finished.
  */
-export function PlaybackStage({ workflow, approval, results }: { workflow: ReactNode; approval?: ReactNode; results: ReactNode }) {
+export function PlaybackStage({
+  workflow,
+  approval,
+  results,
+  timeline,
+}: {
+  workflow: ReactNode;
+  approval?: ReactNode;
+  results: ReactNode;
+  /** Shown last, once the results are in. */
+  timeline?: ReactNode;
+}) {
   const [done, setDone] = useState(false);
   const [atGate, setAtGate] = useState(false);
   const [step, setStep] = useState(0);
@@ -59,6 +70,7 @@ export function PlaybackStage({ workflow, approval, results }: { workflow: React
           {results}
         </div>
       )}
+      {done && timeline && <div className="animate-in fade-in duration-500">{timeline}</div>}
     </div>
   );
 }

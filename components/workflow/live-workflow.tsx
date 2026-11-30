@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
+import { Check, ChevronDown, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -204,7 +204,7 @@ export function LiveWorkflow({
       </div>
 
       <Topology states={states} models={models} approveHref={approveHref} onOpen={setOpenNode} />
-      <Timeline events={visible} />
+      {!autoplay && <Timeline events={visible} />}
       {openNode && (
         <NodeDrawer nodeId={openNode} events={eventsFor(openNode, visible)} state={states[openNode]} model={models[openNode]} onClose={() => setOpenNode(null)} />
       )}
@@ -525,20 +525,31 @@ const rowTone = (e: LiveEvent) =>
 
 const TIMELINE_PREVIEW = 40;
 
-function Timeline({ events }: { events: LiveEvent[] }) {
+/** The event timeline, newest first, with a show/hide toggle. */
+export function Timeline({ events, defaultOpen = true }: { events: LiveEvent[]; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [showAll, setShowAll] = useState(false);
   const hidden = showAll ? 0 : Math.max(0, events.length - TIMELINE_PREVIEW);
   const shown = (hidden ? events.slice(-TIMELINE_PREVIEW) : events).slice().reverse();
   return (
     <section aria-label="Timeline" className="rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-card">
-      <div className="flex items-center justify-between border-b border-line px-5 py-3">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={cn("flex w-full items-center justify-between gap-3 px-5 py-3 text-left", open && "border-b border-line")}
+      >
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-          Live event timeline
+          Event timeline
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">{events.length} events</span>
         </h3>
-        <span className="font-mono text-[11px] text-slate-500">newest first · expand a row for the payload</span>
-      </div>
-      {events.length === 0 ? (
+        <span className="flex items-center gap-3 text-xs font-semibold text-agent-deep">
+          {open && <span className="hidden font-mono text-[11px] font-normal text-slate-500 sm:inline">newest first · expand a row for the payload</span>}
+          {open ? "Hide" : "Show"}
+          <ChevronDown className={cn("size-4 transition-transform duration-200", open && "rotate-180")} aria-hidden />
+        </span>
+      </button>
+      {!open ? null : events.length === 0 ? (
         <p className="p-5 text-sm text-slate-500">No events yet.</p>
       ) : (
         <ol className="divide-y divide-line text-sm">
@@ -561,7 +572,7 @@ function Timeline({ events }: { events: LiveEvent[] }) {
           ))}
         </ol>
       )}
-      {hidden > 0 && (
+      {open && hidden > 0 && (
         <button type="button" onClick={() => setShowAll(true)} className="w-full border-t border-line bg-slate-50 px-5 py-2 text-left text-xs font-semibold text-agent-deep hover:bg-slate-100">
           Show all {events.length} events ({hidden} earlier)
         </button>

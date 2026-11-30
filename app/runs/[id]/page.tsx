@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { LiveWorkflow } from "@/components/workflow/live-workflow";
+import { LiveWorkflow, Timeline } from "@/components/workflow/live-workflow";
 import type { LiveEvent } from "@/components/workflow/graph-model";
 import { db } from "@/lib/db";
 import { readEvents } from "@/lib/events";
@@ -95,7 +95,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     return (
       <>
         <h1 className="mb-6 pt-4 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">Running the agents</h1>
-        <PlaybackStage key={play} workflow={workflow} approval={approval} results={results} />
+        <PlaybackStage key={play} workflow={workflow} approval={approval} results={results} timeline={<Timeline events={events} defaultOpen={false} />} />
       </>
     );
   }
