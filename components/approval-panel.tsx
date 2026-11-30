@@ -48,6 +48,7 @@ export function ApprovalPanel({
   isAdmin,
   preview,
   notice,
+  outcome,
 }: {
   action: "doc" | "email";
   index: number;
@@ -60,6 +61,8 @@ export function ApprovalPanel({
   isAdmin: boolean;
   preview: ReactNode;
   notice?: ReactNode;
+  /** Where the output landed, shown once the MCP call has succeeded. */
+  outcome?: ReactNode;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -128,6 +131,7 @@ export function ApprovalPanel({
       </header>
 
       <div className="space-y-4 p-5">
+        {proposal.status === "executed" && outcome}
         {notice}
         <div className="flex gap-2 rounded-xl bg-indigo-50/70 p-4 ring-1 ring-indigo-100">
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-deep" aria-hidden />
