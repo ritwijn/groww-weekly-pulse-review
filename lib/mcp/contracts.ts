@@ -10,7 +10,7 @@ export const AppendToDocArgs = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   top_themes: z.array(z.string().min(1)).min(1).max(5),
   weekly_pulse: z.string().min(1).max(4000),
-  identified_fee_issue: z.string().min(1).max(200),
+  identified_fee_issue: z.string().min(1).max(600),
   explanation_bullets: z.array(z.string().min(1)).min(1).max(6),
   source_links: z.array(z.string().url().startsWith("https://")).length(2),
   run_id: z.string().uuid().optional(),

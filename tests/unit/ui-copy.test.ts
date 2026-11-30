@@ -63,12 +63,11 @@ describe("payload fingerprints", () => {
 
 describe("email body", () => {
   const insights = { run_date: "2026-11-30", fee_issue: { fee_name: "DP charges" } } as Insights;
-  it("contains the pulse, a marked support snippet, and a not-sent note", () => {
+  it("contains the pulse and a marked support snippet", () => {
     const args = buildEmailArgs(insights, "# Groww Weekly Product Pulse, Week of 2026-11-30\n\n**Top Themes**", "### Understanding DP charges\n- fact", "Intro line.", "00000000-0000-4000-8000-000000000000");
     expect(args.subject).toBe(emailSubject("2026-11-30"));
     expect(args.body_markdown).toContain("## Weekly Product Pulse");
     expect(args.body_markdown).toContain("## Support Snippet: DP charges");
-    expect(args.body_markdown).toContain("It has not been sent.");
     expect(args.body_markdown).not.toContain("# Groww Weekly Product Pulse, Week of");
   });
 });
@@ -102,5 +101,27 @@ describe("workflow graph states", async () => {
     expect(d[2]).toBeLessThanOrEqual(1_500);
     expect(linkInto("running")).toBe("flow");
     expect(linkInto("waiting", true)).toBe("gate");
+  });
+});
+
+describe("MCP contract check on proposals", async () => {
+  const { contractViolations } = await import("@/lib/proposals");
+  const doc = {
+    date: "2026-11-30",
+    top_themes: ["A"],
+    weekly_pulse: "pulse",
+    identified_fee_issue: "Brokerage: users think charges are hidden.",
+    explanation_bullets: ["fact"],
+    source_links: ["https://groww.in/pricing", "https://groww.in/help/x"],
+    run_id: "00000000-0000-4000-8000-000000000000",
+  };
+  it("passes a valid payload and accepts a long fee summary", () => {
+    expect(contractViolations("doc", doc)).toEqual([]);
+    expect(contractViolations("doc", { ...doc, identified_fee_issue: "x".repeat(259) })).toEqual([]);
+  });
+  it("blocks a payload the MCP server would reject", () => {
+    const v = contractViolations("doc", { ...doc, identified_fee_issue: "x".repeat(601) });
+    expect(v[0]).toMatchObject({ check: "mcp_contract" });
+    expect(v[0].message).toContain("identified_fee_issue");
   });
 });

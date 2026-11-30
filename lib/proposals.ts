@@ -2,7 +2,7 @@ import { and, desc, eq, max } from "drizzle-orm";
 import { appConfig } from "@/config/app";
 import type { Db } from "@/lib/db/client";
 import { approvals, proposals } from "@/lib/db/schema";
-import { type AppendToDocArgs, type CreateEmailDraftArgs, payloadSha256 } from "@/lib/mcp/contracts";
+import { AppendToDocArgs, CreateEmailDraftArgs, payloadSha256 } from "@/lib/mcp/contracts";
 import type { FeeExplainer, Insights, Violation } from "@/lib/schemas";
 
 export type ProposalAction = "doc" | "email";
@@ -19,6 +19,17 @@ export function buildDocArgs(insights: Insights, pulseMarkdown: string, explaine
     source_links: explainer.source_urls,
     run_id: runId,
   };
+}
+
+/** Problems that would make the MCP server reject this payload, as approval-blocking checks. */
+export function contractViolations(action: ProposalAction, payload: unknown): Violation[] {
+  const parsed = (action === "doc" ? AppendToDocArgs : CreateEmailDraftArgs).safeParse(payload);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((i) => ({
+    check: "mcp_contract",
+    target: action === "doc" ? ("explainer" as const) : ("pulse" as const),
+    message: `${i.path.join(".") || "payload"}: ${i.message}`,
+  }));
 }
 
 export function emailSubject(weekOf: string): string {
@@ -50,8 +61,6 @@ export function buildEmailArgs(
     "",
     explainerMarkdown.replace(/^### .*\n/, ""),
     "",
-    "---",
-    "_Draft created by the Groww Weekly Pulse workflow after admin approval. It has not been sent._",
   ].join("\n");
   return {
     to: [...appConfig.email.placeholderRecipients],
@@ -79,9 +88,11 @@ export async function createProposal(
     .set({ status: "superseded" })
     .where(and(eq(proposals.runId, runId), eq(proposals.action, action), eq(proposals.status, "pending")));
   const sha256 = payloadSha256(payload);
+  // Every version must match the MCP tool's input schema, or it can't be approved.
+  const checks = [...validation, ...contractViolations(action, payload)];
   const [created] = await db
     .insert(proposals)
-    .values({ runId, action, version, payload, payloadSha256: sha256, validation })
+    .values({ runId, action, version, payload, payloadSha256: sha256, validation: checks })
     .returning({ id: proposals.id });
   return { id: created.id, version, sha256 };
 }
