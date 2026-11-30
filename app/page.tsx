@@ -9,7 +9,7 @@ import { Panel, Pill } from "@/components/kit";
 import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
 import { DataSummary } from "@/components/data-summary";
-import { STEP_INTROS, STEP_TITLES, type WeekStep, WeekSteps } from "@/components/week-steps";
+import { STEP_INTROS, STEP_TITLES, StageList, type WeekStep } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { isAdmin } from "@/lib/auth/session";
@@ -30,35 +30,44 @@ const fmtDuration = (ms: number) => {
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 };
 
-const trayLink =
-  "inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-emerald-50 px-6 text-[15px] font-semibold text-emerald-900 transition-colors hover:bg-emerald-100";
+const secondaryLink =
+  "inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold text-agent-deep ring-1 ring-indigo-200 transition-colors hover:bg-indigo-50";
 
-/** Big centred title, the four-step card, and the main actions in a pill tray. */
+/** Two columns: what the app does and the main action on the left; the agent team, by stage, on the right. */
 function Hero({
   title,
   subtitle,
   steps,
   actions,
   footnote,
+  teamLabel = "The agent team",
 }: {
   title: string;
   subtitle: string;
   steps: WeekStep[];
   actions: ReactNode;
   footnote?: ReactNode;
+  teamLabel?: string;
 }) {
   return (
-    <section className="pt-6 pb-2 text-center sm:pt-10">
-      <h1 className="font-heading text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{title}</h1>
-      <p className="mx-auto mt-3 max-w-xl text-[15px] leading-relaxed text-slate-600">{subtitle}</p>
-      <WeekSteps steps={steps} className="mt-8" />
-      <div className="mx-auto mt-4 flex w-full max-w-2xl gap-2 rounded-full bg-white p-1.5 shadow-raised ring-1 ring-black/[0.06]">
-        {actions}
+    <section className="grid items-center gap-10 pt-6 sm:pt-10 lg:grid-cols-[1.1fr_1fr]">
+      <div>
+        <p className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-agent-deep">
+          <span aria-hidden className="size-1.5 rounded-full bg-agent animate-pulse-dot" />
+          AI agents · every Monday, 09:00 IST
+        </p>
+        <h1 className="mt-4 font-heading text-4xl font-bold tracking-tight text-ink sm:text-5xl">{title}</h1>
+        <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">{subtitle}</p>
+        <div className="mt-7 flex flex-wrap items-center gap-3">{actions}</div>
+        {footnote}
+        <Suspense fallback={null}>
+          <DataSummary />
+        </Suspense>
       </div>
-      {footnote}
-      <Suspense fallback={null}>
-        <DataSummary />
-      </Suspense>
+      <div className="rounded-[22px] bg-white p-4 shadow-raised ring-1 ring-black/[0.04] sm:p-5">
+        <p className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">{teamLabel}</p>
+        <StageList steps={steps} />
+      </div>
     </section>
   );
 }
@@ -96,17 +105,15 @@ function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
                 <HeaderRunNow large />
               </Suspense>
             ) : (
-              <span className="inline-flex h-12 flex-1 items-center justify-center text-sm text-slate-600">
-                First run {appConfig.schedule.label}
-              </span>
+              <span className="text-sm text-slate-600">First run {appConfig.schedule.label}</span>
             )}
-            <Link href="/about" className={trayLink}>
+            <Link href="/about" className={secondaryLink}>
               How it works
             </Link>
           </>
         }
       />
-      <section aria-label="What you get" className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
+      <section aria-label="What you get" className="grid gap-4 sm:grid-cols-3">
         {OUTPUTS.map(({ icon: Icon, title, text }) => (
           <div key={title} className="rounded-[22px] bg-white p-5 shadow-card ring-1 ring-black/[0.04]">
             <span className="grid size-10 place-items-center rounded-full bg-emerald-50 text-emerald-deep">
@@ -160,7 +167,7 @@ async function Dashboard() {
             {waiting ? (
               <Link
                 href={`/runs/${run.id}/approve`}
-                className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-gate px-6 text-[15px] font-semibold text-amber-950 hover:bg-amber-400"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-gate px-6 text-[15px] font-semibold text-amber-950 hover:bg-amber-400"
               >
                 Review &amp; approve <ArrowRight className="size-4" aria-hidden />
               </Link>
@@ -169,7 +176,7 @@ async function Dashboard() {
                 <HeaderRunNow large />
               </Suspense>
             )}
-            <Link href={`/runs/${run.id}`} className={trayLink}>
+            <Link href={`/runs/${run.id}`} className={secondaryLink}>
               See how the agents worked
             </Link>
           </>

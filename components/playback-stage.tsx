@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { APPROVAL_GATE_EVENT, PLAYBACK_END_EVENT, PLAYBACK_STEP_EVENT } from "./playback-events";
-import { STEP_INTROS, STEP_TITLES, WeekSteps } from "./week-steps";
+import { STEP_INTROS, STEP_TITLES, StageBar } from "./week-steps";
 
 /**
  * Shows the workflow first, the approval step when the playback reaches the gate, and the results
@@ -39,15 +39,13 @@ export function PlaybackStage({ workflow, approval, results }: { workflow: React
 
   return (
     <div className="space-y-8">
-      <div className="sticky top-16 z-30 -mx-2 px-2 pb-2">
-        <WeekSteps
+      <div className="sticky top-16 z-30 rounded-2xl bg-white/95 px-5 py-3 shadow-raised ring-1 ring-black/[0.04] backdrop-blur">
+        <StageBar
           steps={STEP_TITLES.map((title, i) => ({
             title,
             detail: STEP_INTROS[i],
-            state: i < step || (done && step >= 4) ? "done" : i === step ? (i === 3 && atGate && step === 3 ? "waiting" : "active") : "todo",
+            state: i < step || (done && step >= 4) ? "done" : i === step ? (i === 3 && atGate ? "waiting" : "active") : "todo",
           }))}
-          className="shadow-raised"
-          compact
         />
       </div>
       {approval && atGate && (

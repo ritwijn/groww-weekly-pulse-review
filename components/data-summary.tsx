@@ -15,5 +15,5 @@ export async function DataSummary() {
           `${formatDate(s.window.start)} – ${formatDate(s.window.end)}`,
           ...(s.lastCollectedAt ? [`updated ${formatDateTimeIst(s.lastCollectedAt)}`] : []),
         ];
-  return <p className="mt-5 text-center font-mono text-[11px] text-slate-500">{parts.join(" · ")}</p>;
+  return <p className="mt-6 font-mono text-[11px] text-slate-500">{parts.join(" · ")}</p>;
 }
