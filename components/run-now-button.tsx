@@ -10,13 +10,24 @@ import { cn } from "@/lib/utils";
  * Run now. Admins start a real run (after a confirmation showing the last run's cost);
  * without the admin session it plays the latest stored run, so visitors never spend tokens.
  */
-export function RunNowButton({ isAdmin, compact, lastCostUsd }: { isAdmin: boolean; compact?: boolean; lastCostUsd?: number }) {
+export function RunNowButton({
+  isAdmin,
+  compact,
+  lastCostUsd,
+  playRunId,
+}: {
+  isAdmin: boolean;
+  compact?: boolean;
+  lastCostUsd?: number;
+  /** For visitors: the run to play. A fresh `play` value each click restarts the playback. */
+  playRunId?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   const start = () => {
     if (!isAdmin) {
-      router.push("/run");
+      router.push(playRunId ? `/runs/${playRunId}?play=${Date.now()}` : "/run");
       return;
     }
     const cost = lastCostUsd && lastCostUsd > 0 ? `about $${lastCostUsd.toFixed(2)}` : "roughly $2";

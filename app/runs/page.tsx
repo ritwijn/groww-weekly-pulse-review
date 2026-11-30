@@ -66,7 +66,7 @@ async function RunList() {
                 Details
               </Link>
               {playable && (
-                <Link href={`/runs/${r.id}?play=1`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-brand px-4 py-2 text-sm font-semibold text-ink shadow-sm hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)]">
+                <Link href={`/runs/${r.id}?play=${r.id.slice(0, 8)}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-brand px-4 py-2 text-sm font-semibold text-ink shadow-sm hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)]">
                   <Play className="size-4" aria-hidden /> Watch
                 </Link>
               )}

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 const allLinks = [
   { href: "/", label: "Home" },
-  { href: "/runs", label: "Runs" },
+  { href: "/runs", label: "Runs", adminOnly: true },
   { href: "/approve", label: "Approval", badge: true, adminOnly: true },
   { href: "/pulse-log", label: "Pulse Log", adminOnly: true },
   { href: "/drafts", label: "Drafts", adminOnly: true },
