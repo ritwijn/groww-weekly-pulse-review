@@ -17,6 +17,9 @@ export const ThemeDraftSchema = z.object({
         label: z.string().min(3).max(60).describe("Short, specific label, e.g. 'DP charges on selling'"),
         description: z.string().min(10).max(200).describe("One sentence on what users say"),
         inclusion_rule: z.string().min(10).max(250).describe("How to decide whether a review belongs here"),
+        kind: z
+          .enum(["problem", "request", "praise"])
+          .describe("problem = something going wrong or confusing; request = a missing feature; praise = positive feedback"),
       }),
     )
     .min(2)
@@ -28,6 +31,7 @@ export interface ThemeStats {
   id: string;
   label: string;
   description: string;
+  kind: "problem" | "request" | "praise" | "other";
   count: number;
   sharePct: number;
   avgRating: number;

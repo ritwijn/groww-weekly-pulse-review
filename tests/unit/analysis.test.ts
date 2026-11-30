@@ -47,10 +47,10 @@ describe("stratifiedSample", () => {
 
 const draft = {
   themes: [
-    { id: "T1", label: "DP charges", description: "Users surprised by DP charges", inclusion_rule: "mentions DP or depository charges" },
-    { id: "T2", label: "App crashes", description: "App crashes or freezes", inclusion_rule: "mentions crash, freeze, hang" },
-    { id: "T3", label: "Good experience", description: "Positive feedback", inclusion_rule: "praise without a problem" },
-    { id: "T4", label: "KYC delays", description: "Onboarding stuck", inclusion_rule: "mentions KYC" },
+    { id: "T1", label: "DP charges", description: "Users surprised by DP charges", inclusion_rule: "mentions DP or depository charges", kind: "problem" as const },
+    { id: "T2", label: "App crashes", description: "App crashes or freezes", inclusion_rule: "mentions crash, freeze, hang", kind: "problem" as const },
+    { id: "T3", label: "Good experience", description: "Positive feedback", inclusion_rule: "praise without a problem", kind: "praise" as const },
+    { id: "T4", label: "KYC delays", description: "Onboarding stuck", inclusion_rule: "mentions KYC", kind: "problem" as const },
   ],
 };
 
@@ -70,10 +70,23 @@ describe("computeThemeStats", () => {
     expect(themes.find((t) => t.id === "T0")?.sharePct).toBe(10);
   });
 
-  it("ranks negative, recent themes above equally large positive, old ones", () => {
-    expect(topThemes[0]).toBe("T1");
-    expect(topThemes).toEqual(["T1", "T2", "T3"]);
+  it("ranks problem themes first; praise never takes a top slot while problems remain", () => {
+    expect(topThemes).toEqual(["T1", "T2", "T4"]);
+    expect(topThemes).not.toContain("T3");
     expect(topThemes).not.toContain("T0");
+  });
+
+  it("treats an overwhelmingly positive theme as praise even if labeled a problem", () => {
+    const mislabeled = { themes: draft.themes.map((t) => (t.id === "T3" ? { ...t, kind: "problem" as const } : t)) };
+    const result = computeThemeStats(mislabeled, assigned, now, 3);
+    expect(result.themes.find((t) => t.id === "T3")?.kind).toBe("praise");
+    expect(result.topThemes).not.toContain("T3");
+  });
+
+  it("lets praise fill a slot only when there aren't enough problem themes", () => {
+    const fewProblems = { themes: draft.themes.filter((t) => t.id === "T1" || t.id === "T3") };
+    const result = computeThemeStats(fewProblems, assigned, now, 3);
+    expect(result.topThemes).toEqual(["T1", "T3"]);
   });
 
   it("flags refinement when Other is too large", () => {
@@ -89,10 +102,10 @@ const insights: Insights = {
   sample_size: 1500,
   sampled: true,
   themes: [
-    { id: "T1", label: "DP charges", description: "", count: 450, sharePct: 30, avgRating: 1.6, negSharePct: 82, recentSharePct: 40, score: 1, rank: 1 },
-    { id: "T2", label: "App crashes", description: "", count: 300, sharePct: 20, avgRating: 1.9, negSharePct: 75, recentSharePct: 30, score: 0.5, rank: 2 },
-    { id: "T3", label: "KYC delays", description: "", count: 150, sharePct: 10, avgRating: 2.2, negSharePct: 60, recentSharePct: 20, score: 0.2, rank: 3 },
-    { id: "T0", label: "Other", description: "", count: 600, sharePct: 40, avgRating: 4, negSharePct: 10, recentSharePct: 30, score: 0, rank: 0 },
+    { id: "T1", label: "DP charges", description: "", kind: "problem", count: 450, sharePct: 30, avgRating: 1.6, negSharePct: 82, recentSharePct: 40, score: 1, rank: 1 },
+    { id: "T2", label: "App crashes", description: "", kind: "problem", count: 300, sharePct: 20, avgRating: 1.9, negSharePct: 75, recentSharePct: 30, score: 0.5, rank: 2 },
+    { id: "T3", label: "KYC delays", description: "", kind: "problem", count: 150, sharePct: 10, avgRating: 2.2, negSharePct: 60, recentSharePct: 20, score: 0.2, rank: 3 },
+    { id: "T0", label: "Other", description: "", kind: "other", count: 600, sharePct: 40, avgRating: 4, negSharePct: 10, recentSharePct: 30, score: 0, rank: 0 },
   ],
   top_themes: ["T1", "T2", "T3"],
   quotes: [

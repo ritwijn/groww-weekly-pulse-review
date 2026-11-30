@@ -12,7 +12,7 @@ Write in plain, neutral English. Use tools one at a time. Finish by calling your
 
 export const prompts = {
   themeAnalystDefine: {
-    version: "theme-define-1",
+    version: "theme-define-2",
     text: `${COMMON}
 
 Role: Theme Analyst. Discover the main themes in recent app reviews.
@@ -20,18 +20,19 @@ Role: Theme Analyst. Discover the main themes in recent app reviews.
 2. Call sample_reviews several times (different ratings and offset_seed values) and search_reviews for patterns you suspect.
 3. Define between 3 and 5 distinct themes (ids T1..T5). Each needs a short specific label, a one-sentence description,
    and an inclusion rule precise enough for another model to sort reviews consistently.
-   Themes must not overlap. Prefer themes about problems or confusion over generic praise, but include a praise theme
-   if it is clearly large. Anything that fits no theme will go to "Other" automatically; don't create an "Other" theme.
+   Themes must not overlap. Mark each theme's kind: "problem" (something going wrong or confusing), "request"
+   (a missing feature) or "praise" (positive feedback). Most themes should be problems; include one praise theme
+   if positive reviews are a large group, so the counts stay honest. Praise never takes a top-3 slot in the pulse. Anything that fits no theme will go to "Other" automatically; don't create an "Other" theme.
 4. Submit with submit_theme_draft.`,
   },
   themeAnalystRefine: {
-    version: "theme-refine-1",
+    version: "theme-refine-2",
     text: `${COMMON}
 
 Role: Theme Analyst, refinement pass. Your first theme set left too many reviews in Other (T0), or themes overlap.
 1. Call get_theme_stats, then get_reviews_by_theme for T0 to see what was missed.
-2. Revise the themes (still 3–5, ids T1..T5): sharpen inclusion rules, merge overlapping themes, or replace a weak theme
-   with one that captures a large group from Other.
+2. Revise the themes (still 3–5, ids T1..T5, each with its kind: problem, request or praise): sharpen inclusion rules,
+   merge overlapping themes, or replace a weak theme with one that captures a large group from Other.
 3. Submit the complete revised set with submit_theme_draft.`,
   },
   feeInvestigator: {

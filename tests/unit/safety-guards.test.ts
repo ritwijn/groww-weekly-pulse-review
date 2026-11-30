@@ -36,9 +36,12 @@ describe("no email can ever be sent [MCP-6]", () => {
 
 describe("agents hold no side-effect tools [Principle 2]", () => {
   it("only declares read, propose or submit tools", () => {
-    const kinds = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/kind:\s*"([a-z]+)"/g)].map((m) => m[1]));
+    // Every defineTool({ ... kind: "..." }) call, across the app.
+    const kinds = files.flatMap((f) =>
+      [...readFileSync(f, "utf8").matchAll(/defineTool\(\{\s*name:\s*"[^"]+",\s*kind:\s*"([a-z]+)"/g)].map((m) => m[1]),
+    );
     expect(kinds.length).toBeGreaterThan(10);
-    expect(new Set(kinds.filter((k) => !["read", "propose", "submit", "default"].includes(k)))).toEqual(new Set());
+    expect(new Set(kinds.filter((k) => !["read", "propose"].includes(k)))).toEqual(new Set());
   });
 
   it("never calls the MCP client from agent tools or agent code", () => {

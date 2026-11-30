@@ -60,7 +60,7 @@ export function computeThemeStats(
   const recentCutoff = now.getTime() - RECENT_DAYS * DAY_MS;
   const defs = [
     ...draft.themes,
-    { id: OTHER_THEME, label: "Other", description: "Reviews that fit none of the themes", inclusion_rule: "" },
+    { id: OTHER_THEME, label: "Other", description: "Reviews that fit none of the themes", inclusion_rule: "", kind: "other" as const },
   ];
 
   const stats = defs.map((def) => {
@@ -71,13 +71,17 @@ export function computeThemeStats(
     const share = count / total;
     const negShare = count ? neg / count : 0;
     const recentShare = count ? recent / count : 0;
+    const avgRating = count ? round1(rows.reduce((s, r) => s + r.rating, 0) / count) : 0;
+    // Code backstop: an overwhelmingly positive theme counts as praise whatever it was labeled.
+    const kind = def.kind !== "other" && count > 0 && avgRating >= 4.3 && negShare < 0.15 ? "praise" : def.kind;
     return {
       id: def.id,
       label: def.label,
       description: def.description,
+      kind,
       count,
       sharePct: round1(share * 100),
-      avgRating: count ? round1(rows.reduce((s, r) => s + r.rating, 0) / count) : 0,
+      avgRating,
       negSharePct: round1(negShare * 100),
       recentSharePct: round1(recentShare * 100),
       score: Math.round(share * (1 + negShare) * (0.5 + recentShare) * 10_000) / 10_000,
@@ -85,7 +89,12 @@ export function computeThemeStats(
     } satisfies ThemeStats;
   });
 
-  const ranked = stats.filter((s) => s.id !== OTHER_THEME && s.count > 0).sort((a, b) => b.score - a.score);
+  // The pulse is about what's going wrong: problems and requests rank ahead of praise,
+  // which only fills a top slot when there aren't enough actionable themes [PRD WP-2].
+  const actionable = (s: ThemeStats) => s.kind === "problem" || s.kind === "request";
+  const ranked = stats
+    .filter((s) => s.id !== OTHER_THEME && s.count > 0)
+    .sort((a, b) => Number(actionable(b)) - Number(actionable(a)) || b.score - a.score);
   ranked.forEach((s, i) => (s.rank = i + 1));
   return { themes: stats, topThemes: ranked.slice(0, topN).map((s) => s.id) };
 }

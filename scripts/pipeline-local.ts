@@ -43,7 +43,14 @@ async function main() {
       await new Promise((r) => setTimeout(r, ms));
     });
     console.log(`\noutcome: ${outcome} in ${Math.round((Date.now() - started) / 1000)} s`);
-    if (outcome === "passed") await setRunState(db, s.emit, runId, "COMPLETED");
+    if (outcome === "passed") {
+      // This script stops after QA on purpose: the Publisher, the approval pause and the MCP calls
+      // run only in the durable workflow (Run now / weekly cron), which can wait for a human.
+      await s.emit("orchestrator", "warning", {
+        message: "Local analysis run: stopped after QA. Publishing, approval and MCP run only via Run now or the weekly schedule.",
+      });
+      await setRunState(db, s.emit, runId, "COMPLETED");
+    }
   } catch (error) {
     await setRunState(db, s.emit, runId, "FAILED", { error: error instanceof Error ? error.message : String(error) });
     throw error;
