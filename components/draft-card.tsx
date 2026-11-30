@@ -10,6 +10,7 @@ export interface DraftRow {
   to: string[];
   subject: string;
   bodyMarkdown: string;
+  externalUrl?: string | null;
   createdAt: Date;
 }
 
@@ -53,8 +54,11 @@ export function DraftCard({ draft, compact }: { draft: DraftRow; compact?: boole
             <Link href={`/runs/${draft.runId}`} className="text-agent-deep hover:underline">
               View run
             </Link>
-          ) : (
-            null
+          ) : null}
+          {draft.externalUrl && (
+            <a href={draft.externalUrl} target="_blank" rel="noreferrer" className="font-semibold text-agent-deep hover:underline">
+              Open in Gmail ↗
+            </a>
           )}
         </span>
         <span className="flex gap-2">

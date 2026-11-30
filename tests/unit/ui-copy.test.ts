@@ -125,3 +125,17 @@ describe("MCP contract check on proposals", async () => {
     expect(v[0].message).toContain("identified_fee_issue");
   });
 });
+
+describe("Google targets", async () => {
+  const { docIdFrom, rfc2822 } = await import("@/lib/google/client");
+  it("accepts a doc URL or a bare ID", () => {
+    expect(docIdFrom("https://docs.google.com/document/d/abc_DEF-123/edit?tab=t.0")).toBe("abc_DEF-123");
+    expect(docIdFrom(" abc123 ")).toBe("abc123");
+  });
+  it("builds a UTF-8 draft message with an encoded subject", () => {
+    const msg = rfc2822(["a@example.com", "b@example.com"], "Pulse — Week of 2026-11-30", "Hi ₹");
+    expect(msg).toContain("To: a@example.com, b@example.com");
+    expect(msg).toMatch(/Subject: =\?UTF-8\?B\?.+\?=/);
+    expect(msg.endsWith("Hi ₹")).toBe(true);
+  });
+});

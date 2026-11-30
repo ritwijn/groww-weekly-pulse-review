@@ -1,17 +1,18 @@
-import { ArrowRight, Clock, Coins, FileText, Film, Gavel, Lightbulb, Mail, MessagesSquare, Terminal, Workflow } from "lucide-react";
+import { ArrowRight, FileText, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CopyButton, DownloadButton } from "@/components/copy-button";
 import { ExplainerView } from "@/components/explainer-view";
-import { MetricCard, Panel, Pill } from "@/components/kit";
-import { PipelineStrip } from "@/components/pipeline-strip";
+import { HeaderRunNow } from "@/components/header-run-now";
+import { Panel, Pill } from "@/components/kit";
 import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
-import type { LiveEvent } from "@/components/workflow/graph-model";
+import { type WeekStep, WeekSteps } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { getDashboardRuns, getRunOverview } from "@/lib/queries/dashboard";
+import { countWords } from "@/lib/render/markdown";
 import type { RunStateName } from "@/lib/ui/status";
 
 export default function DashboardPage() {
@@ -50,61 +51,46 @@ async function Dashboard() {
   const { run } = latest;
   const waiting = run.state === "AWAITING_APPROVAL";
 
+  const state = run.state as RunStateName;
+  const steps = weekSteps(state, latest, shown);
+  const failed = state === "FAILED" || state === "NEEDS_ATTENTION";
+
   return (
     <div className="space-y-8">
-      {/* Status banner: amber when the human gate is waiting, otherwise the plain-language status. */}
-      {waiting ? (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200">
-          <div className="flex items-center gap-4">
-            <span className="grid size-12 place-items-center rounded-xl bg-gate text-amber-950">
-              <Gavel className="size-6" aria-hidden />
-            </span>
-            <div>
-              <p className="flex flex-wrap items-center gap-2">
-                <Pill tone="amber" dot>
-                  APPROVAL NEEDED
-                </Pill>
-                <span className="font-mono text-[11px] text-slate-600">Run {run.id.slice(0, 8)}</span>
-              </p>
-              <p className="mt-1 text-[15px] text-ink">
-                <span className="font-semibold text-amber-700">Waiting for approval.</span>
-              </p>
-            </div>
+      <section className="rounded-3xl border border-line bg-white px-6 py-8 shadow-card sm:px-10">
+        <div className="mx-auto max-w-3xl text-center">
+          <h1 className="font-heading text-3xl font-semibold tracking-tight text-ink sm:text-4xl">This week&rsquo;s pulse</h1>
+          <p className="mt-2 text-slate-600">Groww reviews turned into top issues, a fee explainer, and a team update.</p>
+        </div>
+        <div className="mx-auto mt-8 max-w-4xl">
+          <WeekSteps steps={steps} />
+        </div>
+        {failed && (
+          <div className="mx-auto mt-6 max-w-3xl">
+            <RunStatus state={state} error={run.error} doc={latest.proposals.doc?.status} email={latest.proposals.email?.status} trigger={run.trigger} />
           </div>
-          <Link
-            href={`/runs/${run.id}/approve`}
-            className="inline-flex items-center gap-2 rounded-lg bg-gate px-4 py-2 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-400"
-          >
-            Review &amp; approve <ArrowRight className="size-4" aria-hidden />
+        )}
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          {waiting ? (
+            <Link
+              href={`/runs/${run.id}/approve`}
+              className="inline-flex items-center gap-2 rounded-xl bg-gate px-5 py-2.5 text-sm font-semibold text-amber-950 shadow-sm hover:bg-amber-400"
+            >
+              Review &amp; approve <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          ) : (
+            <Suspense fallback={null}>
+              <HeaderRunNow large />
+            </Suspense>
+          )}
+          <Link href={`/runs/${run.id}`} className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-50">
+            See how the agents worked
           </Link>
         </div>
-      ) : (
-        <RunStatus state={run.state as RunStateName} error={run.error} doc={latest.proposals.doc?.status} email={latest.proposals.email?.status} trigger={run.trigger} />
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          label="Pipeline run"
-          icon={<Terminal className="size-4" />}
-          value={<Link href={`/runs/${run.id}`} className="hover:underline">#{run.id.slice(0, 8)}</Link>}
-          hint={`${run.trigger === "cron" ? "Weekly scheduled run" : run.trigger === "local" ? "Local test run" : "Manual run"} · ${formatDateTimeIst(run.startedAt)}`}
-        />
-        <MetricCard label="Cycle duration" icon={<Clock className="size-4" />} tone="indigo" value={fmtDuration(latest.durationMs)} hint={`${formatNumber(latest.usage.tokens)} tokens`} />
-        <MetricCard
-          label="Inference cost"
-          icon={<Coins className="size-4" />}
-          tone="emerald"
-          value={`$${latest.usage.costUsd.toFixed(2)}`}
-          hint={<span className="text-emerald-deep">{latest.usage.models.map((m) => m.split("/").pop()).join(", ") || "—"}</span>}
-        />
-        <MetricCard
-          label="Reviews analyzed"
-          icon={<MessagesSquare className="size-4" />}
-          tone="amber"
-          value={latest.insights ? formatNumber(latest.insights.review_count) : run.reviewCount ? formatNumber(run.reviewCount) : "—"}
-          hint={latest.insights?.sampled ? `${formatNumber(latest.insights.sample_size)} classified (sample)` : "12-week window"}
-        />
-      </div>
+        <p className="mt-4 text-center font-mono text-[11px] text-slate-500">
+          {run.trigger === "cron" ? "Weekly run" : "Run"} {formatDateTimeIst(run.startedAt)} · {fmtDuration(latest.workMs)} · ${latest.usage.costUsd.toFixed(2)}
+        </p>
+      </section>
 
       {shown?.insights && shown.pulse && shown.explainer ? (
         <div className="grid gap-6 xl:grid-cols-12">
@@ -144,31 +130,32 @@ async function Dashboard() {
         <Panel className="p-10 text-center text-sm text-slate-600">The first pulse appears once a run finishes its analysis.</Panel>
       )}
 
-      <Panel className="p-6">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="flex flex-wrap items-center gap-3 font-heading text-2xl font-semibold text-ink">
-              <Workflow className="size-6 text-agent" aria-hidden />
-              Agent pipeline lifecycle
-            </h2>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/run" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
-              <Film className="size-4" aria-hidden /> Run the agents
-            </Link>
-            <Link href="/pulse-log" className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100">
-              <FileText className="size-4" aria-hidden /> Pulse Log
-            </Link>
-            <Link href="/drafts" className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100">
-              <Mail className="size-4" aria-hidden /> Email drafts
-            </Link>
-            <Link href="/approve" className="inline-flex items-center gap-1.5 rounded-lg bg-gate px-3 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-400">
-              <Gavel className="size-4" aria-hidden /> Approval gate
-            </Link>
-          </div>
-        </div>
-        <PipelineStrip events={latest.events as LiveEvent[]} runId={run.id} />
-      </Panel>
     </div>
   );
+}
+
+type Overview = NonNullable<Awaited<ReturnType<typeof getRunOverview>>>;
+
+const ORDER: Partial<Record<RunStateName, number>> = { QUEUED: 0, COLLECTING: 0, ANALYZING: 1, WRITING: 2, REVIEWING: 2, PUBLISHING: 2, AWAITING_APPROVAL: 3, COMPLETED: 4 };
+
+/** Four plain steps for the latest run; details come from the latest run that produced outputs. */
+function weekSteps(state: RunStateName, latest: Overview, shown: Overview | null): WeekStep[] {
+  const failed = state === "FAILED" || state === "NEEDS_ATTENTION";
+  // Where a failed run stopped: the step after the last artifact it produced.
+  const at = failed ? (latest.pulse ? 3 : latest.insights ? 2 : latest.run.reviewCount ? 1 : 0) : (ORDER[state] ?? 0);
+  const ins = shown?.insights;
+  const doc = shown?.proposals.doc?.status;
+  const email = shown?.proposals.email?.status;
+  const detail = [
+    ins ? `${formatNumber(ins.review_count)} reviews, both stores` : "Play Store and App Store",
+    ins ? `Top 3 of ${ins.themes.filter((t) => t.kind !== "other").length} themes${ins.sampled ? ` · ${formatNumber(ins.sample_size)} sampled` : ""}` : "Up to 5 themes, top 3 ranked",
+    shown?.pulse && shown.explainer ? `${countWords(shown.pulse.markdown)}-word pulse · ${shown.explainer.explainer.bullets.length}-point fee note` : "Pulse and fee explainer",
+    doc === "executed" && email === "executed" ? "Logged and drafted" : "Pulse Log and email draft",
+  ];
+  const titles = ["Collect reviews", "Find themes", "Write the update", "Approve & save"];
+  return titles.map((title, i) => ({
+    title,
+    detail: detail[i],
+    state: i < at ? "done" : i === at ? (failed ? "failed" : state === "AWAITING_APPROVAL" ? "waiting" : state === "COMPLETED" ? "done" : "active") : "todo",
+  }));
 }

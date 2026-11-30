@@ -67,6 +67,11 @@ async function Entries() {
         <Panel as="article" className="overflow-hidden xl:col-span-8" id={`week-${latest.weekOf}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-indigo-50/50 px-6 py-3 font-mono text-[11px] text-slate-600">
             <span>Added {formatDateTimeIst(latest.createdAt)}</span>
+            {latest.externalUrl && (
+              <a href={latest.externalUrl} target="_blank" rel="noreferrer" className="font-sans text-xs font-semibold text-agent-deep hover:underline">
+                Open in Google Docs ↗
+              </a>
+            )}
           </div>
           <div className="space-y-6 p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">

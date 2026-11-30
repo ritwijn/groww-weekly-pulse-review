@@ -18,7 +18,8 @@
     "hash-passcode": "tsx scripts/hash-passcode.ts",
     "backfill": "tsx scripts/backfill.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "pipeline:local": "tsx scripts/pipeline-local.ts"
+    "pipeline:local": "tsx scripts/pipeline-local.ts",
+    "google:auth": "tsx --env-file=.env scripts/google-auth.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.111",

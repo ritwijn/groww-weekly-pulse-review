@@ -1,6 +1,9 @@
 /** Environment parsing without Next.js imports, so workflow steps and scripts can use it. */
 import { z } from "zod";
 
+/** Optional string where a blank value (e.g. `GOOGLE_DOC_ID=`) counts as unset. */
+const optionalString = z.preprocess((v) => (v === "" ? undefined : v), z.string().min(1).optional());
+
 const ServerEnvSchema = z.object({
   DATABASE_URL: z.string().url(),
   ADMIN_PASSCODE_HASH: z.string().startsWith("scrypt:"),
@@ -12,6 +15,11 @@ const ServerEnvSchema = z.object({
   /** Optional: only needed if an agent is configured to use Claude. */
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
   APP_BASE_URL: z.string().url().optional(),
+  /** Optional: real Google Doc + Gmail draft targets for the MCP tools (see README). */
+  GOOGLE_CLIENT_ID: optionalString,
+  GOOGLE_CLIENT_SECRET: optionalString,
+  GOOGLE_REFRESH_TOKEN: optionalString,
+  GOOGLE_DOC_ID: optionalString,
 });
 
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;

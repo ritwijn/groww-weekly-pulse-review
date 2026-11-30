@@ -16,7 +16,7 @@ const files = ["app", "lib", "workflows", "components", "prompts", "config"].fla
 
 describe("no email can ever be sent [MCP-6]", () => {
   it("has no send-style tool, route or API anywhere in the app code", () => {
-    const forbidden = /\b(send_email|sendEmail|sendMail|send_mail|gmail\.send|messages\/send|nodemailer|resend\.emails|sgMail)\b/;
+    const forbidden = /\b(send_email|sendEmail|sendMail|send_mail|gmail\.send|messages\/send|drafts\/send|nodemailer|resend\.emails|sgMail)\b/;
     const offenders = files.filter((f) => forbidden.test(readFileSync(f, "utf8")));
     expect(offenders).toEqual([]);
   });
@@ -26,6 +26,12 @@ describe("no email can ever be sent [MCP-6]", () => {
     const route = readFileSync("app/api/mcp/route.ts", "utf8");
     const registered = [...route.matchAll(/registerTool\(\s*"([^"]+)"/g)].map((m) => m[1]).sort();
     expect(registered).toEqual(["append_to_doc", "create_email_draft"]);
+  });
+
+  it("the Gmail integration only calls drafts.create", () => {
+    const google = readFileSync("lib/google/client.ts", "utf8");
+    const endpoints = [...google.matchAll(/https:\/\/gmail\.googleapis\.com[^`"]*/g)].map((m) => m[0]);
+    expect(endpoints).toEqual(["https://gmail.googleapis.com/gmail/v1/users/me/drafts"]);
   });
 
   it("drafts have no 'sent' status in the schema", () => {

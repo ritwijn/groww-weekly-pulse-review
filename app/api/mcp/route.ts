@@ -28,7 +28,7 @@ function buildServer() {
     "append_to_doc",
     {
       title: "Append to Pulse Log",
-      description: "Appends one weekly entry to the Pulse Log. Append-only.",
+      description: "Appends one weekly entry to the Pulse Log (and the connected Google Doc, if any). Append-only.",
       inputSchema: AppendToDocArgs,
       annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -47,7 +47,7 @@ function buildServer() {
     "create_email_draft",
     {
       title: "Create email draft",
-      description: "Saves an email draft for the product and support teams. Drafts are never sent.",
+      description: "Saves an email draft for the product and support teams (and in the connected Gmail, if any). Drafts are never sent.",
       inputSchema: CreateEmailDraftArgs,
       annotations: { destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },

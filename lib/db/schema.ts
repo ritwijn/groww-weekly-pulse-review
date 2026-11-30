@@ -226,6 +226,8 @@ export const docEntries = pgTable(
     runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
     entry: jsonb("entry").notNull(),
     allowDuplicate: boolean("allow_duplicate").notNull().default(false),
+    /** Link to the Google Doc the entry was also appended to, when Google is connected. */
+    externalUrl: text("external_url"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -243,6 +245,8 @@ export const emailDrafts = pgTable("email_drafts", {
   subject: text("subject").notNull(),
   bodyMarkdown: text("body_markdown").notNull(),
   status: text("status", { enum: ["draft"] }).notNull().default("draft"),
+  /** Link to the Gmail draft, when Google is connected. */
+  externalUrl: text("external_url"),
   createdAt: createdAt(),
 });
 

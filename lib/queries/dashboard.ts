@@ -54,6 +54,8 @@ export async function getRunOverview(runId: string) {
     events: events.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
     usage: { tokens: usage?.tokens ?? 0, costUsd: Number(usage?.cost ?? 0), models: (usage?.models ?? []).filter(Boolean) },
     durationMs: Math.max(0, new Date(end).getTime() - run.startedAt.getTime()),
+    /** Time the agents worked: up to the approval request, excluding time spent waiting for a human. */
+    workMs: Math.max(0, (events.find((e) => e.type === "approval.requested")?.createdAt ?? new Date(end)).getTime() - run.startedAt.getTime()),
   };
 }
 
