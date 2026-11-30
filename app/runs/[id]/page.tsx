@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { ExplainerView } from "@/components/explainer-view";
 import { MetricCard, Panel, Pill, ShareBar } from "@/components/kit";
+import { ApprovalDemo } from "@/components/approval-demo";
 import { PlaybackStage } from "@/components/playback-stage";
 import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
@@ -18,7 +19,9 @@ import { db } from "@/lib/db";
 import { readEvents } from "@/lib/events";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { getRunOverview } from "@/lib/queries/dashboard";
-import { getRunDetail } from "@/lib/queries/runs";
+import { getRunDetail, runGoogleLinks } from "@/lib/queries/runs";
+import { AppendToDocArgs, CreateEmailDraftArgs } from "@/lib/mcp/contracts";
+import { docEntryText } from "@/lib/mcp/doc-text";
 import type { RunStateName } from "@/lib/ui/status";
 
 export const metadata: Metadata = { title: "Run" };
@@ -55,6 +58,16 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
 
   if (autoplay) {
     const workflow = <LiveWorkflow runId={id} initialEvents={events} initialActive={false} autoplay />;
+    const docArgs = AppendToDocArgs.safeParse(proposals.doc?.payload);
+    const emailArgs = CreateEmailDraftArgs.safeParse(proposals.email?.payload);
+    const links = await runGoogleLinks(id);
+    const approval = docArgs.success ? (
+      <ApprovalDemo
+        docText={docEntryText(docArgs.data).trim()}
+        email={emailArgs.success ? { to: emailArgs.data.to, subject: emailArgs.data.subject, body: emailArgs.data.body_markdown } : null}
+        docUrl={links.docUrl}
+      />
+    ) : undefined;
     const results =
       insights && pulse && explainer && overview ? (
         <section aria-label="Results" className="space-y-4">
@@ -81,7 +94,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     return (
       <>
         <h1 className="mb-6 font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Running the agents</h1>
-        <PlaybackStage workflow={workflow} results={results} />
+        <PlaybackStage workflow={workflow} approval={approval} results={results} />
       </>
     );
   }

@@ -4,7 +4,7 @@ import { Check, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { PLAYBACK_END_EVENT } from "@/components/playback-stage";
+import { APPROVAL_CONTINUE_EVENT, APPROVAL_GATE_EVENT, PLAYBACK_END_EVENT } from "@/components/playback-events";
 import {
   AGENT_LABEL,
   eventsFor,
@@ -97,7 +97,20 @@ export function LiveWorkflow({
     };
   }, [active, runId]);
 
-  const isPlaying = playing && replayAt !== null && replayAt < events.length;
+  // In an autoplayed run, playback waits at the human gate until the visitor approves (no real action).
+  const gateIndex = useMemo(() => (autoplay ? events.findIndex((e) => e.type === "approval.decided") : -1), [autoplay, events]);
+  const [gatePassed, setGatePassed] = useState(false);
+  const atGate = gateIndex >= 0 && replayAt === gateIndex && !gatePassed;
+  useEffect(() => {
+    if (atGate) window.dispatchEvent(new Event(APPROVAL_GATE_EVENT));
+  }, [atGate]);
+  useEffect(() => {
+    const onContinue = () => setGatePassed(true);
+    window.addEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
+    return () => window.removeEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
+  }, []);
+
+  const isPlaying = playing && replayAt !== null && replayAt < events.length && !atGate;
   useEffect(() => {
     if (!isPlaying || replayAt === null) return;
     const t = setTimeout(() => setReplayAt((i) => (i === null ? null : i + 1)), (delays[replayAt] ?? 100) / speed);
@@ -122,10 +135,11 @@ export function LiveWorkflow({
   }, [events]);
 
   const togglePlay = useCallback(() => {
+    if (atGate) return void window.dispatchEvent(new Event(APPROVAL_CONTINUE_EVENT));
     if (isPlaying) return setPlaying(false);
     if (replayAt === null || replayAt >= events.length) setReplayAt(0);
     setPlaying(true);
-  }, [isPlaying, replayAt, events.length]);
+  }, [atGate, isPlaying, replayAt, events.length]);
 
   const replaying = replayAt !== null && replayAt < events.length;
 
@@ -149,7 +163,7 @@ export function LiveWorkflow({
         </button>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
           <span aria-hidden className={cn("size-2 rounded-full", active ? "bg-red-500 animate-pulse-dot" : replaying ? "bg-agent animate-pulse-dot" : "bg-slate-400")} />
-          {active ? "LIVE" : replaying ? "RUNNING" : "RUN COMPLETE"}
+          {active ? "LIVE" : atGate ? "WAITING FOR APPROVAL" : replaying ? "RUNNING" : "RUN COMPLETE"}
         </span>
         <span className="font-mono text-sm text-ink" aria-live="polite">
           {position} / {events.length} events

@@ -3,6 +3,9 @@ import type { Db } from "@/lib/db/client";
 import { docEntries, emailDrafts } from "@/lib/db/schema";
 import { appendToGoogleDoc, createGmailDraft, type GoogleResult } from "@/lib/google/client";
 import type { AppendToDocArgs, CreateEmailDraftArgs } from "./contracts";
+import { docEntryText } from "./doc-text";
+
+export { docEntryText };
 
 export class DuplicateWeekError extends Error {
   constructor(week: string) {
@@ -12,25 +15,6 @@ export class DuplicateWeekError extends Error {
 }
 
 /** Appends one entry to the Pulse Log (append-only; never updates or deletes) [MCP-3, MCP-4]. */
-/** The Pulse Log entry as plain text, for the Google Doc. */
-export function docEntryText(args: AppendToDocArgs): string {
-  return [
-    "",
-    `Week of ${args.date}`,
-    "",
-    args.weekly_pulse.replace(/^# .*\n+/, ""),
-    "",
-    `Fee issue: ${args.identified_fee_issue}`,
-    ...args.explanation_bullets.map((b) => `• ${b}`),
-    "",
-    "Sources:",
-    ...args.source_links,
-    "",
-    "────────────────────────",
-    "",
-  ].join("\n");
-}
-
 /** Google is a mirror: its failure is reported in the result but never undoes the in-app write. */
 function googleFields(prefix: "google_doc" | "gmail_draft", r: GoogleResult) {
   if (r.ok) return { [`${prefix}_url`]: r.url };

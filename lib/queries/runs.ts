@@ -42,6 +42,15 @@ export async function latestCompletedRunWithOutputs() {
   return null;
 }
 
+/** Google links for the doc entry and draft a run produced (null when Google wasn't connected). */
+export async function runGoogleLinks(runId: string) {
+  const [[doc], [draft]] = await Promise.all([
+    db().select({ url: docEntries.externalUrl }).from(docEntries).where(eq(docEntries.runId, runId)).orderBy(desc(docEntries.createdAt)).limit(1),
+    db().select({ url: emailDrafts.externalUrl }).from(emailDrafts).where(eq(emailDrafts.runId, runId)).orderBy(desc(emailDrafts.createdAt)).limit(1),
+  ]);
+  return { docUrl: doc?.url ?? null, draftUrl: draft?.url ?? null };
+}
+
 export async function getRunDetail(runId: string) {
   const [run] = await db().select().from(runs).where(eq(runs.id, runId));
   if (!run) return null;
