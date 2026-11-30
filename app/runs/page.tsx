@@ -50,7 +50,7 @@ async function RunsTable() {
                 {formatDateTimeIst(r.startedAt)}
               </Link>
             </TableCell>
-            <TableCell className="align-top capitalize">{r.trigger === "cron" ? "Weekly" : "Manual"}</TableCell>
+            <TableCell className="align-top capitalize">{r.trigger === "cron" ? "Weekly" : r.trigger === "local" ? "Local test" : "Manual"}</TableCell>
             <TableCell className="whitespace-normal align-top">
               <RunStatus state={r.state as RunStateName} error={r.error} doc={r.proposals.doc} email={r.proposals.email} />
             </TableCell>

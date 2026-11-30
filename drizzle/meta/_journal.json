@@ -22,6 +22,13 @@
       "when": 1795977604869,
       "tag": "0002_run_review_handles",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796013685844,
+      "tag": "0003_run_trigger_local",
+      "breakpoints": true
     }
   ]
 }

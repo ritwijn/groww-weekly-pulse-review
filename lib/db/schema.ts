@@ -22,7 +22,8 @@ export const reviewSource = pgEnum("review_source", ["play_store", "app_store"])
 /** `seed`: initial dataset loaded by the developer; `scraped`: added by scheduled collection. */
 export const reviewDataset = pgEnum("review_dataset", ["seed", "scraped"]);
 
-export const runTrigger = pgEnum("run_trigger", ["cron", "manual"]);
+/** `local`: started by the developer script (npm run pipeline:local); never counts toward the Run now cap. */
+export const runTrigger = pgEnum("run_trigger", ["cron", "manual", "local"]);
 
 export const runState = pgEnum("run_state", [
   "QUEUED",

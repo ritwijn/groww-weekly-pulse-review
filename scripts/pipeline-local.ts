@@ -23,7 +23,7 @@ async function main() {
   const keys = { groq: process.env.GROQ_API_KEY, anthropic: process.env.ANTHROPIC_API_KEY };
   assertKeysFor([...Object.values(appConfig.agents), appConfig.classification], keys);
 
-  const runId = await createRun(db, "manual");
+  const runId = await createRun(db, "local");
   console.log(`run ${runId}`);
   const s = runServices(db, runId, keys);
 

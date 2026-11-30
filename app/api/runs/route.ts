@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     throw error;
   }
   if ((await manualRunsToday(db())) >= appConfig.limits.manualRunsPerDay) {
-    return jsonError(429, `Manual runs are limited to ${appConfig.limits.manualRunsPerDay} per day to stay within free LLM limits.`);
+    return jsonError(429, `Manual runs are limited to ${appConfig.limits.manualRunsPerDay} per day to keep LLM costs predictable. Failed runs don't count.`);
   }
   try {
     const runId = await startWeeklyRun(db(), "manual");

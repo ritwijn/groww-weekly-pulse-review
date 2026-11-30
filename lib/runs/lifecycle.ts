@@ -1,4 +1,4 @@
-import { and, count, eq, gte, sql } from "drizzle-orm";
+import { and, count, eq, gte, ne, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db/client";
 import { runs } from "@/lib/db/schema";
 import type { EmitFn } from "@/lib/events";
@@ -21,7 +21,7 @@ const isUniqueViolation = (error: unknown) => {
   return e.code === "23505" || e.cause?.code === "23505";
 };
 
-export async function createRun(db: Db, trigger: "cron" | "manual"): Promise<string> {
+export async function createRun(db: Db, trigger: "cron" | "manual" | "local"): Promise<string> {
   try {
     const [row] = await db.insert(runs).values({ trigger, state: "QUEUED", activeSlot: 1 }).returning({ id: runs.id });
     return row.id;
@@ -55,13 +55,13 @@ export async function getRun(db: Db, runId: string) {
   return row ?? null;
 }
 
-/** Manual runs started in the last 24 hours (for the daily cap). */
+/** Manual runs in the last 24 hours that didn't fail (for the daily cap); failed runs can be retried. */
 export async function manualRunsToday(db: Db, now: Date = new Date()): Promise<number> {
   const since = new Date(now.getTime() - 24 * 60 * 60 * 1000);
   const [row] = await db
     .select({ n: count() })
     .from(runs)
-    .where(and(eq(runs.trigger, "manual"), gte(runs.startedAt, since)));
+    .where(and(eq(runs.trigger, "manual"), gte(runs.startedAt, since), ne(runs.state, "FAILED")));
   return row?.n ?? 0;
 }
 
