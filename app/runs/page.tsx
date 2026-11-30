@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { EmptyState, PageHeader } from "@/components/page-header";
+import { Panel, PageTitle } from "@/components/kit";
 import { RunStatus } from "@/components/run-status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
@@ -14,9 +14,9 @@ export const metadata: Metadata = { title: "Runs" };
 export default function RunsPage() {
   return (
     <>
-      <PageHeader
-        title="Runs"
-        description="Every weekly and manual run, with its status, the fee issue it found, and how many reviews it analyzed."
+      <PageTitle
+        title="Runs & workflows"
+        description="Every weekly, manual and local test run: its status in plain words, the fee issue it found, and how many reviews it analyzed. Open a run to watch or replay its agents."
       />
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading runs…</p>}>
         <RunsTable />
@@ -29,9 +29,10 @@ async function RunsTable() {
   await connection();
   const runs = await listRuns();
   if (runs.length === 0) {
-    return <EmptyState title="No runs yet">Runs start every Monday at 09:00 IST, or when an admin clicks Run now.</EmptyState>;
+    return <Panel className="p-10 text-center text-sm text-slate-600">No runs yet. Runs start every Monday at 09:00 IST, or when an admin clicks Run now.</Panel>;
   }
   return (
+    <Panel className="overflow-hidden p-2">
     <Table>
       <TableHeader>
         <TableRow>
@@ -60,5 +61,6 @@ async function RunsTable() {
         ))}
       </TableBody>
     </Table>
+    </Panel>
   );
 }

@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { formatNumber } from "@/lib/format";
 import { latestCompletedRunWithOutputs } from "@/lib/queries/runs";
 import type { Insights } from "@/lib/schemas";
-import { PageHeader } from "@/components/page-header";
+import { Panel, PageTitle, Pill } from "@/components/kit";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -37,12 +37,13 @@ const kindVariant: Record<StepKind, "default" | "secondary" | "outline"> = {
 export default function AboutPage() {
   return (
     <>
-      <PageHeader
+      <PageTitle
+        eyebrow={<Pill tone="indigo" dot>Architecture</Pill>}
         title="How it works"
         description="Every Monday at 09:00 IST, a team of AI agents turns Groww's public app reviews into an internal product pulse and a sourced fee explainer. Nothing leaves the app until a person approves it."
       />
 
-      <section aria-labelledby="pipeline" className="mb-10">
+      <Panel aria-labelledby="pipeline" className="mb-8 p-6">
         <h2 id="pipeline" className="mb-4 font-heading text-lg font-semibold">
           The workflow
         </h2>
@@ -72,12 +73,12 @@ export default function AboutPage() {
         </Table>
         <p className="mt-3 text-xs text-muted-foreground">
           Theme Analyst and Fee Investigator run in parallel, as do the two writers. &ldquo;Agent&rdquo; steps
-          use Claude and choose their own tool calls; &ldquo;Tool step&rdquo; steps are plain code.
+          use an LLM and choose their own tool calls; &ldquo;Tool step&rdquo; steps are plain code.
         </p>
-      </section>
+      </Panel>
 
       <div className="grid gap-8 md:grid-cols-2">
-        <section aria-labelledby="approval">
+        <Panel aria-labelledby="approval" className="p-6">
           <h2 id="approval" className="mb-3 font-heading text-lg font-semibold">
             Where approval happens
           </h2>
@@ -93,9 +94,9 @@ export default function AboutPage() {
             </li>
             <li>Only an admin with the passcode can approve. Everyone else sees a read-only view.</li>
           </ul>
-        </section>
+        </Panel>
 
-        <section aria-labelledby="mcp">
+        <Panel aria-labelledby="mcp" className="p-6">
           <h2 id="mcp" className="mb-3 font-heading text-lg font-semibold">
             How MCP is used
           </h2>
@@ -113,17 +114,17 @@ export default function AboutPage() {
               system.
             </li>
           </ul>
-        </section>
+        </Panel>
       </div>
 
-      <section aria-labelledby="fee" className="mt-10">
+      <Panel aria-labelledby="fee" className="mt-8 p-6">
         <h2 id="fee" className="mb-3 font-heading text-lg font-semibold">
           Identified fee issue
         </h2>
         <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
           <LatestFeeIssue />
         </Suspense>
-      </section>
+      </Panel>
     </>
   );
 }
