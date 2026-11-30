@@ -4,7 +4,7 @@
 |---|---|
 | Product | Groww (investing & trading app) |
 | Project | Agentic AI workflow, deployed as a live web app: Review Collection → Review Intelligence → Weekly Product Pulse → Fee Explainer → approval-gated MCP actions |
-| Status | Draft v3 (live app + weekly schedule + visible agentic workflow; Groq by default) |
+| Status | v4 (live app + weekly schedule + visible agentic workflow; Claude Opus 5.5; optional Google Doc + Gmail targets) |
 | Last updated | 2026-11-29 |
 | Source | [`docs/problemstatement.txt`](problemstatement.txt) |
 | Architecture | [`docs/architecture.md`](architecture.md) |
@@ -40,7 +40,7 @@ The workflow simulates a real Product + Support loop:
 |---|---|
 | "1 public reviews CSV (last 8–12 weeks)" | Reviews are **fetched automatically every week** and stored. Each run analyzes the rolling last 8–12 weeks, and the reviews are **downloadable as CSV**: the initial seed dataset, all scraped reviews, and the exact set each run analyzed. **Nobody can upload a CSV** through the app. |
 | "Show a user approval step before taking any action" | A **web approval page** with Approve / Edit / Reject for each action, protected by an admin passcode. |
-| "Append to Notes/Doc" | An MCP tool call `append_to_doc` to the app's own **MCP server**, which appends to an in-app **Pulse Log** (a simulated doc). It can later be pointed at Google Docs. |
+| "Append to Notes/Doc" | An MCP tool call `append_to_doc` to the app's own **MCP server**, which appends to an in-app **Pulse Log** and, when Google is connected, to a real Google Doc. |
 | "Create Email Draft (No auto-send)" | An MCP tool call `create_email_draft`, which saves a draft to an in-app **Email Drafts** page, clearly marked "Draft, not sent". There is **no send capability anywhere** in the system. |
 | "A simple simulated approval step" is acceptable | The approval is real (a person clicks a button). The action targets are simulated, but the **MCP calls are real** (a real MCP client talking to a real MCP server over HTTP). |
 
@@ -62,7 +62,7 @@ The workflow simulates a real Product + Support loop:
 
 ### 3.2 Non-Goals
 - Sending any email, or posting anything outside the app.
-- Writing to real Google Docs or Gmail in v1. The MCP tools target in-app storage; real Google targets are a v2 option.
+- Sending email. Drafts are created (in-app, and in Gmail when connected); nothing is sent.
 - Personalized replies to individual reviewers.
 - Financial or investment advice of any kind.
 - Multi-product or multi-language support (v1 is English only).
@@ -232,7 +232,8 @@ Last checked: {date}
 | AG-3 | A **QA Critic** agent reviews both drafts against the rules (§10) and can send them back to the writers with specific fixes (max 2 revision loops). |
 | AG-4 | Every agent step emits events (started, reasoning summary, tool call + result, output, handoff, finished or failed), which are stored per run. |
 | AG-5 | A **Live Workflow view** shows the agent graph with per-agent status (idle / running / waiting / done / failed), a timeline of events, and expandable tool calls with inputs and outputs. It updates during a run (≤ 2 s delay). |
-| AG-6 | Past runs can be **replayed** in the same view. |
+| AG-6 | Finished runs can be **played back** in the same view at real pace (compressed to about a minute), with play/pause, a scrubber and 1×/2×/4× speed. |
+| AG-7 | **Run now** is shown to everyone. For an admin it starts a real run (after a confirmation showing the last run's cost). Without the admin passcode it plays back the latest stored run, so visitors never trigger LLM calls or spend tokens. Nothing new is recorded by a playback. |
 | AG-7 | Each agent card shows the model, tokens used, duration and cost estimate. |
 | AG-8 | Deterministic steps (fetching, counting, validation) are labeled as **tool steps**, visually distinct from **agent** steps, so the view is honest about what the LLM decides. |
 
@@ -259,17 +260,20 @@ Last checked: {date}
 | MCP-6 | Recipients are placeholder team aliases (`product-team@example.com`, `support-team@example.com`), configurable. |
 | MCP-7 | Every MCP request and response is logged and shown in an **MCP Tool-Call Log** on the run page. |
 | MCP-8 | The MCP server only accepts requests carrying the app's internal token. |
+| MCP-9 | When Google is connected (optional `GOOGLE_*` settings), `append_to_doc` also appends the entry to a real **Google Doc** and `create_email_draft` also saves a real **Gmail draft**. The in-app write happens first; a Google failure is reported in the tool result and never undoes it. Only the Docs `batchUpdate` and Gmail `drafts.create` endpoints are used. |
+| MCP-10 | Every proposal is checked against the MCP tool's input schema when it is created or edited. A payload the server would reject shows as a failing check and cannot be approved. |
 
 ### 7.9 Web App Pages
 | Page | Content | Access |
 |---|---|---|
-| `/` Dashboard | **Data summary line** (UX-1), latest pulse and explainer, run status (UX-2), next scheduled run, "Run now" | Public (Run now: admin) |
+| `/` Dashboard | **Data summary line** (UX-1); a "This week" card with four plain steps (collect, find themes, write, approve & save) and one main action (Run now, or Review & approve while waiting); latest pulse and explainer | Public (real runs: admin) |
 | `/runs` | Run history: date, status, fee issue, review count | Public |
 | `/runs/[id]` | **Live Workflow view** (graph + timeline), insights, outputs, MCP Tool-Call Log, audit trail | Public |
 | `/runs/[id]/approve` | Approval page (§7.7) | Public view; actions admin only |
-| `/pulse-log` | The appended doc entries (simulated doc) | Public |
-| `/drafts` | Email drafts ("Draft, not sent") | Public |
+| `/pulse-log` | The appended doc entries, with an "Open in Google Docs" link when Google is connected | Public |
+| `/drafts` | Email drafts, with an "Open in Gmail" link when Google is connected | Public |
 | `/reviews` | Browse stored reviews, filter by source, rating, theme or dataset (seed vs. scraped); CSV downloads (RC-7) | Public |
+| `/run` | Run now for visitors: plays back the latest stored run | Public |
 | `/about` | How it works: architecture diagram, agents, where approval happens, the identified fee issue, sources | Public |
 
 ### 7.10 UX Copy & Status
@@ -277,7 +281,7 @@ Last checked: {date}
 | ID | Requirement |
 |---|---|
 | UX-1 | The dashboard shows a **data summary line** before and between runs, e.g. "3,244 reviews stored · Play Store 2,610 · App Store 634 · analysis window 30 Aug – 22 Nov 2026 (12 weeks) · last collected Mon 23 Nov, 09:14 IST". Counts come from the database. |
-| UX-2 | Run status is always shown as a **plain-language line**, never a raw state name. For example: "Collecting reviews from both stores…", "Agents are analyzing 1,500 reviews…", "Waiting for approval. Nothing has been logged or drafted yet.", "Doc entry approved and logged. Email draft still waiting for approval.", "Completed. Entry logged and draft created (not sent).", "Needs attention: no fee issue had enough evidence this week." The raw state stays available in a tooltip for reviewers. |
+| UX-2 | Run status is always shown as a **plain-language line**, never a raw state name. For example: "Collecting reviews from both stores…", "Agents are analyzing 1,500 reviews…", "Waiting for approval.", "Doc entry approved and logged. Email draft still waiting for approval.", "Completed. Doc entry logged; email draft created.", "Needs attention: no fee issue had enough evidence this week." The raw state stays available in a tooltip for reviewers. |
 | UX-3 | Empty states explain what will happen next, e.g. "Nothing is logged yet. The first entry appears after an admin approves a run." |
 
 ## 8. Non-Functional Requirements
@@ -288,8 +292,8 @@ Last checked: {date}
 | **Determinism** | Structured outputs with schemas for every agent; prompts versioned in the repo; the same stored reviews give the same counts. |
 | **Length control** | Hard checks: pulse ≤ 250 words, explainer ≤ 6 bullets, exactly 3 quotes, exactly 2 links, ≤ 5 themes. |
 | **Safety** | No send capability anywhere. MCP only after approval. PII scrubbed. Admin actions passcode-protected. |
-| **Performance** | A full run finishes in < 45 minutes on Groq's free tier (rate limits pace the calls; with paid limits or Claude, < 10 minutes). The dashboard loads in < 2 s. The live view updates within 2 s. |
-| **Cost** | **$0 LLM spend**: Groq free tier by default. Token use shown per run (and cost, if an agent is switched to Claude). Manual runs capped at 2 per day to stay within free daily limits. |
+| **Performance** | A full run finishes in < 10 minutes (measured: about 7 minutes of agent time on Claude Opus 5.5). The dashboard loads in < 2 s. The live view updates within 2 s. |
+| **Cost** | About **$1.90 per run** on Claude Opus 5.5 (about 270k tokens with a 1,500-review sample), using a separate Anthropic workspace with a spend limit. Tokens and cost shown per run. Only admins can start runs (max 2 manual runs per day); visitors' Run now is a free playback. |
 | **Availability** | The public URL works at review time. Past runs stay viewable even if a new run fails. |
 | **Observability** | Every agent event, tool call, LLM usage figure and MCP call is stored per run and visible in the UI. |
 | **Secrets** | API keys, admin passcode, cron secret and MCP token live in Vercel environment variables. Never committed or sent to the browser. |
@@ -366,11 +370,11 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | App framework | Next.js (App Router) + TypeScript, deployed on Vercel |
 | Scheduling | Vercel Cron Jobs (weekly) + admin "Run now" |
 | Durable orchestration | Vercel Workflow (durable steps with a human-approval pause) |
-| Agents | Vercel AI SDK with **Groq** (free tier; `openai/gpt-oss-120b` for agents, `openai/gpt-oss-20b` for classification). **Claude** available per agent by config once an Anthropic key is added. |
-| MCP | Official MCP TypeScript SDK: in-app MCP server (Streamable HTTP) + MCP client |
+| Agents | Vercel AI SDK with **Claude Opus 5.5** (`claude-opus-5-5`, adaptive thinking; effort set per agent) for all agents and classification. The model layer stays provider-neutral; Groq remains configurable per agent. |
+| MCP | Official MCP TypeScript SDK v2 (`@modelcontextprotocol/server` + `/client`): in-app MCP server (Streamable HTTP) + MCP client |
 | Database | Postgres (Neon via Vercel Marketplace) + Drizzle ORM |
 | Review fetching | `google-play-scraper`, `app-store-scraper` (npm) |
-| UI | Tailwind CSS + shadcn/ui; agent graph with React Flow |
+| UI | Tailwind CSS + shadcn/ui (Base UI); agent graph drawn with plain CSS (no graph library) |
 
 ## 13. Deliverables Checklist
 
@@ -418,7 +422,7 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | No clear fee confusion in the week's data | Step 3 can't be grounded | Run stops before approval with a clear status; never makes up a fee |
 | A run exceeds serverless time limits | Run fails mid-way | Durable workflow steps, each well under the limit; resumable |
 | A public URL invites abuse (runs that burn the free quota) | Daily limits exhausted | Admin passcode for Run now; 2 manual runs per day; token use shown per run |
-| Groq free-tier rate limits | Slow or interrupted runs | Token-aware pacing; separate models for agents and classification; classification capped at 1,500 reviews (sampled beyond that, labeled as estimates); durable steps resume after waits |
+| LLM cost and rate limits | Unexpected spend; interrupted runs | Separate Anthropic workspace with a spend limit; runs are admin-only; visitors get playback; token-aware pacing from rate-limit headers; classification capped at 1,500 reviews (stratified sample, labeled as estimates); durable steps resume after waits |
 | Open models are weaker at long tool loops and strict rules | More QA revisions or NEEDS_ATTENTION runs | Code validators + QA Critic; switch a struggling agent to Claude by config |
 | Prompt injection inside reviews | Bad actions | Agents have no side-effect tools; MCP runs only from approved payloads; reviews treated as data |
 | Accidental email send | Comms incident | No send tool exists; drafts stored in-app only |
@@ -427,18 +431,18 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 
 - The product is **Groww** (carried over from Milestone 4).
 - Public reviews can be fetched weekly; the seed dataset covers the first run and any scraper outage.
-- The app runs on Vercel with a Postgres database and a Groq API key configured (an Anthropic key is optional).
-- Groq's free-tier limits are enough for one weekly run plus a couple of manual runs per day.
+- The app runs on Vercel with a Postgres database and an Anthropic API key configured (Google credentials are optional).
+- One weekly run (about $1.90) plus occasional admin runs fit the workspace spend limit.
 - Simulated doc and email targets behind a real MCP server and real MCP calls meet the brief (§2.1).
 
 ## 18. Decisions & Open Questions
 
 **Decided**
-1. Doc target: in-app **Pulse Log** via MCP (Google Docs is a v2 option).
+1. Doc target: in-app **Pulse Log** via MCP, mirrored to a **real Google Doc** when Google is connected.
 2. Approval UI: **web page** in the app (no Streamlit, no CLI).
-3. Email: in-app **drafts only**, sent to placeholder team aliases; no sending.
+3. Email: in-app **drafts only**, mirrored to **Gmail drafts** when Google is connected; placeholder team aliases; no sending.
 4. Stack: **Next.js + TypeScript on Vercel (Hobby plan)**.
-5. LLM: **Groq free tier only for now**; Claude can be enabled per agent later by adding an Anthropic key.
+5. LLM: **Claude Opus 5.5** for all agents (Groq's free tier was too slow: about 45 minutes per run under its rate limits). Billed to a separate Anthropic workspace with a spend limit.
 6. Review sources: **both Play Store and App Store**.
 7. Schedule: **Monday 09:00 IST** (on Hobby, Vercel cron may fire at any point within that hour).
 
@@ -452,14 +456,13 @@ A curated **source library** (seeded in the repo) holds official pages for the l
 | M1 | Skeleton deployed | Next.js app on Vercel, DB connected, admin passcode, `/about` page live |
 | M2 | Collection | Weekly cron + Run now; reviews fetched, deduped, PII-scrubbed; seed dataset loaded; CSV downloads |
 | M3 | Agents | All agents produce valid structured outputs; validators pass on sample data |
-| M4 | Live workflow view | Graph + timeline update live; replay of past runs |
+| M4 | Live workflow view | Graph + timeline update live; playback of finished runs; visitors' Run now plays the latest run |
 | M5 | Approval + MCP | Approval page; MCP server + client; Pulse Log and Drafts pages; tool-call log |
 | M6 | Hardening | Rate limits, error states, accessibility pass, cost display |
 | M7 | Deliverables | README, screenshots, demo video, committed deliverable copies, mentor link shared |
 
 ## 20. Future Enhancements (v2+)
 
-- Point the MCP tools at real Google Docs and Gmail (drafts only).
 - Week-over-week trend deltas and theme drift alerts.
 - Slack MCP tool to post the approved pulse to a channel.
 - Email or Slack notification when a run is waiting for approval.

@@ -1,25 +1,20 @@
+import { Apple, Database, Download, Radar, Search, Smartphone, Star } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { z } from "zod";
-import { EmptyState, PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Panel, PageTitle, Pill, ShareBar, type PillTone } from "@/components/kit";
 import { appConfig } from "@/config/app";
+import { loadArtifact } from "@/lib/analysis/run-data";
+import { db } from "@/lib/db";
 import { DATASET_LABEL, formatDate, formatNumber, SOURCE_LABEL } from "@/lib/format";
-import { listReviews, REVIEWS_PAGE_SIZE, type ReviewFilters } from "@/lib/queries/reviews";
+import { getDashboardRuns } from "@/lib/queries/dashboard";
+import { feeFamilyCounts, getReviewSummary, listReviews, ratingCounts, REVIEWS_PAGE_SIZE, type ReviewFilters } from "@/lib/queries/reviews";
+import type { Insights } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Reviews" };
-
-const downloads = [
-  { set: "seed", label: "Initial dataset", hint: "the ~12-week backfill the app started with" },
-  { set: "scraped", label: "All scraped reviews", hint: "everything collected by the weekly job" },
-  { set: "window", label: "Current analysis window", hint: `the last ${appConfig.analysis.windowWeeks} weeks` },
-  { set: "all", label: "Everything", hint: "initial dataset + scraped" },
-] as const;
 
 const FiltersSchema = z.object({
   source: z.enum(["play_store", "app_store"]).optional().catch(undefined),
@@ -32,9 +27,7 @@ const FiltersSchema = z.object({
 type SearchParams = Record<string, string | string[] | undefined>;
 
 function parseFilters(params: SearchParams): ReviewFilters {
-  const flat = Object.fromEntries(
-    Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v || undefined]),
-  );
+  const flat = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v || undefined]));
   return FiltersSchema.parse(flat);
 }
 
@@ -47,168 +40,262 @@ function pageHref(filters: ReviewFilters, page: number): string {
   return qs ? `/reviews?${qs}` : "/reviews";
 }
 
+const downloadBtn = "inline-flex items-center gap-2 rounded-lg border border-line bg-white px-3.5 py-2 text-sm font-semibold text-ink shadow-card hover:bg-slate-50";
+
 export default function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
   return (
     <>
-      <PageHeader
+      <PageTitle
         title="Reviews"
-        description="Public Groww reviews from the Play Store and App Store. Personal details (phone numbers, emails, IDs, names) are removed before anything is stored. Reviews can't be uploaded through the app."
+        description="Public Groww reviews from the last 12 weeks."
+        actions={
+          <>
+            <a className={downloadBtn} href="/api/reviews/export?set=window" download>
+              <Download className="size-4 text-emerald-deep" aria-hidden /> Download CSV
+            </a>
+            <a className={downloadBtn} href="/api/reviews/export?set=seed" download>
+              <Database className="size-4 text-agent" aria-hidden /> Initial dataset
+            </a>
+            <a className={downloadBtn} href="/api/reviews/export?set=scraped" download>
+              <Download className="size-4 text-slate-500" aria-hidden /> New reviews
+            </a>
+          </>
+        }
       />
-
-      <section aria-labelledby="downloads" className="mb-8 rounded-xl border p-4">
-        <h2 id="downloads" className="mb-3 font-heading text-sm font-semibold">
-          Download as CSV
-        </h2>
-        <ul className="grid gap-2 sm:grid-cols-2">
-          {downloads.map((d) => (
-            <li key={d.set} className="text-sm">
-              <a className="font-medium underline underline-offset-4" href={`/api/reviews/export?set=${d.set}`} download>
-                {d.label}
-              </a>
-              <span className="text-muted-foreground"> — {d.hint}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Each run&rsquo;s page will also offer the exact reviews that run analyzed, with their themes.
-        </p>
-      </section>
-
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading reviews…</p>}>
-        <ReviewsTable searchParams={searchParams} />
+      <Suspense fallback={<p className="text-sm text-slate-500">Loading reviews…</p>}>
+        <Explorer searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function ReviewsTable({ searchParams }: { searchParams: Promise<SearchParams> }) {
+const familyOf = (text: string) =>
+  Object.entries(appConfig.feeKeywordFamilies).find(([, phrases]) =>
+    phrases.some((p) => new RegExp(`\\b${p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)),
+  )?.[0];
+
+function Highlight({ text, q }: { text: string; q?: string }) {
+  if (!q) return <>{text}</>;
+  const parts = text.split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "ig"));
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.toLowerCase() === q.toLowerCase() ? (
+          <mark key={i} className="rounded bg-amber-100 px-0.5 text-ink">
+            {p}
+          </mark>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await connection();
   const filters = parseFilters(await searchParams);
-  const { rows, total } = await listReviews(filters);
+  const [{ rows, total }, summary, ratings, families, runs] = await Promise.all([
+    listReviews(filters),
+    getReviewSummary(),
+    ratingCounts(),
+    feeFamilyCounts(),
+    getDashboardRuns(),
+  ]);
+  const insights = runs.withOutputs ? await loadArtifact<Insights>(db(), runs.withOutputs, "insights") : null;
   const pages = Math.max(1, Math.ceil(total / REVIEWS_PAGE_SIZE));
+  const select = "h-10 w-full rounded-lg border-0 bg-indigo-50/70 px-3 text-sm text-ink ring-1 ring-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const themeTones: PillTone[] = ["red", "indigo", "amber", "emerald", "slate", "slate"];
 
   return (
-    <section aria-labelledby="browse">
-      <h2 id="browse" className="sr-only">
-        Browse reviews
-      </h2>
-      <form method="get" action="/reviews" className="mb-4 flex flex-wrap items-end gap-3 text-sm">
-        <FilterSelect name="source" label="Source" value={filters.source} options={SOURCE_LABEL} />
-        <FilterSelect name="dataset" label="Dataset" value={filters.dataset} options={DATASET_LABEL} />
-        <FilterSelect
-          name="rating"
-          label="Rating"
-          value={filters.rating ? String(filters.rating) : undefined}
-          options={{ "1": "1 ★", "2": "2 ★", "3": "3 ★", "4": "4 ★", "5": "5 ★" }}
-        />
-        <div className="grid gap-1">
-          <label htmlFor="q" className="text-xs text-muted-foreground">
-            Contains
+    <div className="space-y-6">
+      <Panel className="p-5">
+        <form method="get" action="/reviews" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <label className="grid gap-1.5 text-xs font-medium text-slate-700">
+            Source
+            <select name="source" defaultValue={filters.source ?? ""} className={select}>
+              <option value="">All ({formatNumber(summary.total)})</option>
+              <option value="play_store">Play Store ({formatNumber(summary.bySource.play_store)})</option>
+              <option value="app_store">App Store ({formatNumber(summary.bySource.app_store)})</option>
+            </select>
           </label>
-          <Input id="q" name="q" defaultValue={filters.q} placeholder="e.g. DP charges" className="w-48" />
+          <label className="grid gap-1.5 text-xs font-medium text-slate-700">
+            Star rating
+            <select name="rating" defaultValue={filters.rating ? String(filters.rating) : ""} className={select}>
+              <option value="">All ratings</option>
+              {[1, 2, 3, 4, 5].map((r) => (
+                <option key={r} value={r}>
+                  {r} ★ ({formatNumber(ratings[r] ?? 0)})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-xs font-medium text-slate-700">
+            Dataset
+            <select name="dataset" defaultValue={filters.dataset ?? ""} className={select}>
+              <option value="">All</option>
+              <option value="seed">{DATASET_LABEL.seed}</option>
+              <option value="scraped">{DATASET_LABEL.scraped}</option>
+            </select>
+          </label>
+          <label className="grid gap-1.5 text-xs font-medium text-slate-700 lg:col-span-2">
+            Search
+            <span className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden />
+              <input name="q" defaultValue={filters.q} placeholder="e.g. brokerage, DP charge, deducted" className={cn(select, "pl-9")} />
+            </span>
+          </label>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 sm:col-span-2 lg:col-span-5">
+            <p className="font-mono text-xs text-emerald-deep">
+              Rolling {summary.window.weeks} weeks ({formatDate(summary.window.start)} – {formatDate(summary.window.end)})
+            </p>
+            <p className="text-sm text-slate-600" aria-live="polite">
+              Displaying <span className="font-semibold text-ink">{formatNumber(total)}</span> matching reviews
+            </p>
+            <div className="flex gap-2">
+              <Link href="/reviews" className="rounded-lg px-3 py-1.5 text-xs font-semibold text-emerald-deep hover:bg-emerald-50">
+                Reset filters
+              </Link>
+              <button type="submit" className="rounded-lg bg-emerald-brand px-4 py-1.5 text-xs font-semibold text-ink shadow-sm">
+                Apply
+              </button>
+            </div>
+          </div>
+        </form>
+      </Panel>
+
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Panel className="overflow-hidden xl:col-span-8">
+          <div className="flex items-center justify-between border-b border-line bg-indigo-50/40 px-5 py-3">
+            <h2 className="font-heading text-base font-semibold text-ink">Reviews</h2>
+            <span className="font-mono text-[11px] text-slate-500">
+              page {formatNumber(filters.page)} of {formatNumber(pages)}
+            </span>
+          </div>
+          {rows.length === 0 ? (
+            <p className="p-10 text-center text-sm text-slate-500">No reviews match these filters.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.06em] text-slate-500">
+                    <th className="px-5 py-3 font-semibold">Source</th>
+                    <th className="px-3 py-3 font-semibold">Rating</th>
+                    <th className="px-3 py-3 font-semibold">Date</th>
+                    <th className="px-3 py-3 font-semibold">Review</th>
+                    <th className="px-5 py-3 font-semibold">Fee</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((r) => {
+                    const fam = familyOf(r.text);
+                    return (
+                      <tr key={r.id} className="align-top hover:bg-slate-50">
+                        <td className="px-5 py-4">
+                          <span className="flex items-center gap-1.5 font-mono text-xs text-ink">
+                            {r.source === "play_store" ? <Smartphone className="size-4 text-emerald-deep" aria-hidden /> : <Apple className="size-4 text-agent" aria-hidden />}
+                            {SOURCE_LABEL[r.source]}
+                          </span>
+                          {r.dataset === "seed" && <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">initial</span>}
+                        </td>
+                        <td className="px-3 py-4">
+                          <span className="flex items-center gap-1 font-mono text-xs font-medium" aria-label={`${r.rating} out of 5`}>
+                            <Star className="size-3.5 fill-gate text-gate" aria-hidden /> {r.rating}.0
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-4 font-mono text-xs text-slate-500">{formatDate(r.reviewedAt)}</td>
+                        <td className="max-w-xl px-3 py-4 leading-relaxed text-slate-700">
+                          &ldquo;<Highlight text={r.text} q={filters.q} />&rdquo;
+                        </td>
+                        <td className="px-5 py-4">{fam ? <Pill tone="red">{fam}</Pill> : <span className="text-xs text-slate-400">—</span>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {pages > 1 && (
+            <nav aria-label="Pagination" className="flex items-center justify-between border-t border-line bg-slate-50 px-5 py-3 text-sm">
+              <span className="font-mono text-xs text-slate-500">
+                {formatNumber((filters.page - 1) * REVIEWS_PAGE_SIZE + 1)}–{formatNumber(Math.min(total, filters.page * REVIEWS_PAGE_SIZE))} of {formatNumber(total)}
+              </span>
+              <span className="flex gap-2">
+                {filters.page > 1 && (
+                  <Link href={pageHref(filters, filters.page - 1)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-line hover:bg-white">
+                    Previous
+                  </Link>
+                )}
+                <span className="rounded-lg bg-emerald-deep px-3 py-1.5 text-xs font-semibold text-white">{filters.page}</span>
+                {filters.page < pages && (
+                  <Link href={pageHref(filters, filters.page + 1)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-line hover:bg-white">
+                    Next
+                  </Link>
+                )}
+              </span>
+            </nav>
+          )}
+        </Panel>
+
+        <div className="space-y-6 xl:col-span-4">
+          <Panel className="p-5">
+            <h2 className="font-heading text-base font-semibold text-ink">Theme breakdown</h2>
+            {insights ? (
+              <>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  From the latest run · {insights.sampled ? `sample of ${formatNumber(insights.sample_size)}` : `${formatNumber(insights.review_count)} reviews`}
+                </p>
+                <div className="mt-4 flex h-2.5 overflow-hidden rounded-full">
+                  {insights.themes.map((t, i) => (
+                    <span key={t.id} title={`${t.label} ${t.sharePct}%`} className={cn("h-full", ["bg-red-500", "bg-agent", "bg-gate", "bg-emerald-brand", "bg-slate-400", "bg-slate-300"][i] ?? "bg-slate-300")} style={{ width: `${t.sharePct}%` }} />
+                  ))}
+                </div>
+                <ul className="mt-4 space-y-2">
+                  {insights.themes.map((t, i) => (
+                    <li key={t.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-medium text-ink">{t.label}</p>
+                        <span className="shrink-0 font-mono text-xs font-medium text-slate-700">{formatNumber(t.count)}</span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>Negative share</span>
+                        <span className="font-mono">{t.negSharePct}%</span>
+                      </div>
+                      <div className="mt-1.5">
+                        <ShareBar pct={t.negSharePct} tone={themeTones[i] ?? "slate"} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-slate-500">Appears after the first run.</p>
+            )}
+          </Panel>
+
+          <Panel className="p-5">
+            <h2 className="flex items-center gap-2 font-heading text-base font-semibold text-ink">
+              <Radar className="size-5 text-emerald-deep" aria-hidden /> Fee mentions
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">Mentions in the last 12 weeks.</p>
+            <ul className="mt-4 space-y-2">
+              {families.map((f) => (
+                <li key={f.family}>
+                  <Link
+                    href={`/reviews?q=${encodeURIComponent(f.phrases[0])}`}
+                    className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 ring-1 ring-line hover:bg-slate-100"
+                  >
+                    <span className="font-mono text-xs text-ink">{f.family}</span>
+                    <span className={cn("font-mono text-xs font-medium", f.count >= appConfig.analysis.minFeeMentions ? "text-red-600" : "text-slate-500")}>
+                      {formatNumber(f.count)} matches
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Panel>
         </div>
-        <button type="submit" className={buttonVariants({ size: "sm" })}>
-          Apply
-        </button>
-        <Link href="/reviews" className={buttonVariants({ size: "sm", variant: "ghost" })}>
-          Reset
-        </Link>
-      </form>
-
-      <p className="mb-2 text-xs text-muted-foreground" aria-live="polite">
-        {formatNumber(total)} matching reviews
-        {total > 0 && ` · page ${formatNumber(filters.page)} of ${formatNumber(pages)}`}
-      </p>
-
-      {rows.length === 0 ? (
-        <EmptyState title="No reviews match these filters" />
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-28">Date</TableHead>
-              <TableHead className="w-24">Source</TableHead>
-              <TableHead className="w-16">Rating</TableHead>
-              <TableHead>Review</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={r.id}>
-                <TableCell className="align-top text-muted-foreground">{formatDate(r.reviewedAt)}</TableCell>
-                <TableCell className="align-top">
-                  <div className="flex flex-col items-start gap-1">
-                    <span>{SOURCE_LABEL[r.source]}</span>
-                    {r.dataset === "seed" && <Badge variant="outline">initial</Badge>}
-                  </div>
-                </TableCell>
-                <TableCell className="align-top" aria-label={`${r.rating} out of 5`}>
-                  {r.rating} ★
-                </TableCell>
-                <TableCell className="whitespace-normal align-top">{r.text}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-
-      {pages > 1 && (
-        <nav aria-label="Pagination" className="mt-4 flex items-center justify-between text-sm">
-          <PageLink href={pageHref(filters, filters.page - 1)} disabled={filters.page <= 1}>
-            ← Newer
-          </PageLink>
-          <PageLink href={pageHref(filters, filters.page + 1)} disabled={filters.page >= pages}>
-            Older →
-          </PageLink>
-        </nav>
-      )}
-    </section>
-  );
-}
-
-function FilterSelect({
-  name,
-  label,
-  value,
-  options,
-}: {
-  name: string;
-  label: string;
-  value?: string;
-  options: Record<string, string>;
-}) {
-  return (
-    <div className="grid gap-1">
-      <label htmlFor={name} className="text-xs text-muted-foreground">
-        {label}
-      </label>
-      <select
-        id={name}
-        name={name}
-        defaultValue={value ?? ""}
-        className="h-8 rounded-lg border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <option value="">All</option>
-        {Object.entries(options).map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
+      </div>
     </div>
-  );
-}
-
-function PageLink({ href, disabled, children }: { href: string; disabled: boolean; children: React.ReactNode }) {
-  if (disabled) {
-    return (
-      <span aria-disabled="true" className="text-muted-foreground/50">
-        {children}
-      </span>
-    );
-  }
-  return (
-    <Link href={href} className={cn("underline underline-offset-4")}>
-      {children}
-    </Link>
   );
 }

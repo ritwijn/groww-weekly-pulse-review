@@ -1,9 +1,10 @@
 import "server-only";
-import { and, count, desc, eq, gte, ilike, max, min, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, max, min, sql, type SQL } from "drizzle-orm";
 import { appConfig } from "@/config/app";
 import { windowStart } from "@/lib/collect/collect";
 import type { ReviewDataset, ReviewSource } from "@/lib/collect/types";
 import { db, schema } from "@/lib/db";
+import { phrasesPattern } from "@/lib/tools/review-tools";
 
 const { reviews, runReviews } = schema;
 
@@ -57,7 +58,7 @@ export interface ReviewFilters {
   page: number;
 }
 
-export const REVIEWS_PAGE_SIZE = 50;
+export const REVIEWS_PAGE_SIZE = 15;
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
@@ -136,4 +137,34 @@ export async function exportReviews(set: ExportSet, runId?: string, now: Date = 
           ? gte(reviews.reviewedAt, windowStart(now))
           : undefined;
   return db().select(exportColumns).from(reviews).where(where).orderBy(desc(reviews.reviewedAt));
+}
+
+/** Exact per-family mention counts over the analysis window (the "fee keyword radar"). */
+export async function feeFamilyCounts(now: Date = new Date()) {
+  const start = windowStart(now);
+  const entries = Object.entries(appConfig.feeKeywordFamilies);
+  const rows = await Promise.all(
+    entries.map(async ([family, phrases]) => {
+      const [r] = await db()
+        .select({
+          n: count(),
+          neg: sql<number>`count(*) filter (where ${reviews.rating} <= 2)::int`,
+        })
+        .from(reviews)
+        .where(and(gte(reviews.reviewedAt, start), sql`${reviews.textScrubbed} ~* ${phrasesPattern(phrases)}`));
+      return { family, phrases, count: r?.n ?? 0, negative: r?.neg ?? 0 };
+    }),
+  );
+  return rows.sort((a, b) => b.count - a.count);
+}
+
+/** How many stored reviews had personal details redacted. */
+export async function redactedReviewCount(): Promise<number> {
+  const [r] = await db().select({ n: count() }).from(reviews).where(sql`${reviews.textScrubbed} like '%[REDACTED]%'`);
+  return r?.n ?? 0;
+}
+
+export async function ratingCounts(): Promise<Record<number, number>> {
+  const rows = await db().select({ rating: reviews.rating, n: count() }).from(reviews).groupBy(reviews.rating);
+  return Object.fromEntries(rows.map((r) => [r.rating, r.n]));
 }

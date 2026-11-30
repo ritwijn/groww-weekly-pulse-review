@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft v3 (live Vercel app, weekly schedule, multi-agent workflow, Groq by default) |
+| Status | v4 (live Vercel app, weekly schedule, multi-agent workflow, Claude Opus 5.5, optional Google targets) |
 | Last updated | 2026-11-29 |
 | Derived from | [`docs/PRD.md`](PRD.md) |
 | Coding standards | [`docs/code-quality.md`](code-quality.md) |
@@ -29,7 +29,7 @@ This document describes **how** the system in the PRD is built: its components, 
           ┌─────────────────────────┼─────────────────────────┐
           ▼                         ▼                         ▼
    ┌─────────────┐          ┌──────────────┐          ┌──────────────────┐
-   │ Postgres    │          │ Groq API     │          │ Play Store /     │
+   │ Postgres    │          │ Claude API   │          │ Play Store /     │
    │ (Neon)      │          │ (agents)     │          │ App Store (fetch)│
    └─────────────┘          └──────────────┘          └──────────────────┘
 ```
@@ -37,7 +37,7 @@ This document describes **how** the system in the PRD is built: its components, 
 | External system | Used for | Trust |
 |---|---|---|
 | Play Store / App Store | Weekly review fetch `[RC-3]` | **Untrusted** free text; unofficial scrapers that may break |
-| Groq API (default) / Claude API (optional, per agent) | All agents and classification | Output is **untrusted until validated** |
+| Claude API (Opus 5.5; Groq selectable per agent) | All agents and classification | Output is **untrusted until validated** |
 | Official fee pages (allow-listed) | Grounding for the explainer `[FE-6]` | Trusted only on allow-listed domains |
 | Postgres (Neon via Vercel Marketplace) | Reviews, runs, agent events, approvals, MCP-backed doc and drafts | Trusted (our data) |
 | In-app MCP server | `append_to_doc`, `create_email_draft` `[MCP-1]` | Internal; token-protected |
@@ -139,24 +139,28 @@ any state ─▶ FAILED (unrecoverable error; earlier outputs stay visible)
 
 Concurrency: a partial unique index allows only one run in a non-terminal state before `AWAITING_APPROVAL` `[RC-2]`. A run waiting for approval doesn't block the next weekly collection.
 
-## 5. Agent Runtime (provider-neutral; Groq by default)
+## 5. Agent Runtime (provider-neutral; Claude Opus 5.5)
 
-**Provider choice:** all agents run on **Groq's free tier** for now. Claude (Anthropic) is wired in as a second provider and can be switched on **per agent** by config once an `ANTHROPIC_API_KEY` is added. Agents never import a provider SDK directly; they go through one model layer.
+**Provider choice:** all agents run on **Claude Opus 5.5**, billed to a separate Anthropic workspace with a spend limit. Groq stays wired in as a second provider and can be selected **per agent** in config. Agents never import a provider SDK directly; they go through one model layer.
 
 **Model layer:** the **Vercel AI SDK** (`ai`) with the `@ai-sdk/groq` and `@ai-sdk/anthropic` providers. `lib/llm/models.ts` maps `{ provider, model }` from config to a model instance. If an agent is configured for a provider whose key is missing, the run fails at the start with a clear message instead of halfway through. *(Exact AI SDK APIs are checked against the installed package in P3.)*
 
-### 5.1 Default models (Groq, verified 2026-11-29)
+### 5.1 Models (verified 2026-11-30)
 
-| Use | Provider / model | Why |
+| Use | Provider / model | Settings |
 |---|---|---|
-| All seven agents | `groq` / `openai/gpt-oss-120b` | Production model; tool use; strict JSON-schema output; returns reasoning text (`message.reasoning`) for the live view; 131k context |
-| Review classification batches | `groq` / `openai/gpt-oss-20b` | Production; strict JSON-schema output; **separate rate-limit bucket** from the 120b model, so classification doesn't eat the agents' daily budget |
-| Optional per-agent override | `anthropic` / `claude-opus-5-5` | Stronger at long tool loops and strict rules; switch on for any agent that struggles |
+| Theme Analyst, Fee Investigator, Pulse Writer, Explainer Writer, QA Critic | `anthropic` / `claude-opus-5-5` | Adaptive thinking (summarized, shown in the live view); effort `high`; 16k max output; 12-step cap |
+| Quote Curator, Publisher | `anthropic` / `claude-opus-5-5` | Effort `medium` |
+| Review classification batches | `anthropic` / `claude-opus-5-5` | Effort `low`; batches of 50; strict structured output |
 
-Groq limitations that shape the design:
-- **No parallel tool calls on gpt-oss.** Agents call tools one at a time; acceptable, just slower.
-- **Structured outputs can't be combined with tool use or streaming.** Agents therefore return their final answer through a **submit tool** (below), not `response_format`. Classification batches (no tools, no streaming) do use strict `json_schema`.
-- **Free-tier rate limits are tight** (see §11). Every call goes through a token-aware rate limiter.
+Measured on a full run (1,500-review sample of ~11,000): about 7 minutes of agent time, ~270k tokens, ~$1.90.
+
+Why not Groq: on Groq's free tier (8k tokens/min) a run took about 45 minutes and needed checkpoint/resume around rate-limit waits. The checkpointing stays (it also covers Anthropic 429s), and Groq remains selectable per agent.
+
+Constraints that shape the design:
+- **Thinking blocks are bound to the conversation.** Claude's history must stay append-only, so old tool results are trimmed only for Groq, never for Anthropic.
+- **Agents return results through a submit tool** (below), so tool use and structured output never have to be combined in one call.
+- **Every call goes through a token-aware rate limiter** that reads both Anthropic and Groq rate-limit headers.
 
 ### 5.2 Agent loop
 
@@ -166,10 +170,10 @@ Groq limitations that shape the design:
 |---|---|---|
 | Loop | AI SDK multi-step tool calling, capped at `maxIterations` steps (default 15) | Bounded agent loops |
 | Final output | Each agent has a **`submit_<output>` tool** whose input schema is the agent's Zod output schema. The loop ends when the agent calls it. Arguments are validated with Zod; on failure the validation errors go back as the tool result and the agent retries (max 2). | Works on every provider, with tools and streaming; no reliance on `response_format` |
-| Reasoning | gpt-oss reasoning text (or Claude's summarized thinking when on Claude) → `agent.thinking` events | Live view "thinking" lines `[AG-5]` |
-| Effort | `reasoning_effort` (`low`/`medium`/`high`) on gpt-oss; `effort` on Claude. Set per agent in config | Same knob, provider-mapped |
+| Reasoning | Claude's summarized adaptive thinking (or gpt-oss reasoning text on Groq) → `agent.thinking` events | Live view "thinking" lines `[AG-5]` |
+| Effort | `effort` on Claude; `reasoning_effort` on gpt-oss. Set per agent in config | Same knob, provider-mapped |
 | Sampling | Provider defaults; low temperature where the provider allows it | Determinism comes mainly from schemas and code-side counting |
-| Rate limiting | `lib/llm/rateLimiter.ts`: reads the `x-ratelimit-*` headers, tracks tokens per minute and per day per model in Postgres, waits before calling when near the limit, and honours `retry-after` on 429 | Free tier survives a full run |
+| Rate limiting | `lib/llm/rateLimiter.ts`: reads the `x-ratelimit-*` headers, tracks tokens per minute and per day per model in Postgres, waits before calling when near the limit, and honours `retry-after` on 429 | Runs survive rate limits without restarting agents |
 | Refusals / errors | Provider errors become `agent.failed` with the reason; transient errors (429, 5xx, timeouts) retried with backoff | A bad call doesn't crash the run |
 | Limits | Per-agent `maxIterations`; per-run token budget; 120 s timeout per call | Bounds cost, time and runaway loops |
 
@@ -191,14 +195,14 @@ export const themeAnalyst = defineAgent({
 ### 5.3 Theme discovery without embeddings
 Serverless bundles can't carry an embedding model, so themes are built in two passes:
 1. **Define:** the Analyst samples ~150–200 reviews (stratified by rating and week), searches for patterns, and drafts ≤ 5 themes with inclusion rules.
-2. **Classify:** `classify_reviews` sends batches to `gpt-oss-20b` with the theme definitions and gets back `{review_id, theme_id}` pairs as strict JSON-schema output. Code aggregates count, share, average rating, negative share and recency. If "Other" is over 15% or two themes overlap heavily, the Analyst revises the definitions and reclassifies (at most once).
-3. **Volume cap:** to fit the free tier, at most `maxReviewsToClassify` (default 1,500) reviews are classified per run. If the window holds more, a stratified sample (by week and rating) is classified and the UI labels the shares as **estimates from a sample of N**. Counts are still computed in code.
+2. **Classify:** `classify_reviews` sends batches to the classification model (Claude Opus 5.5, low effort) with the theme definitions and gets back `{review_id, theme_id}` pairs as strict JSON-schema output. Code aggregates count, share, average rating, negative share and recency. If "Other" is over 15% or two themes overlap heavily, the Analyst revises the definitions and reclassifies (at most once).
+3. **Volume cap:** to keep cost predictable, at most `maxReviewsToClassify` (default 1,500) reviews are classified per run. If the window holds more, a stratified sample (by week and rating) is classified and the UI labels the shares as **estimates from a sample of N**. Counts are still computed in code.
 
 Ranking (code): `score = share × (1 + neg_share) × recency_weight`, top 3 `[RI-2]`.
 
 ### 5.4 Fee grounding
 - `list_known_fees` returns the curated **source library** (DB table, seeded from `data/sources.seed.json`): fee topics → official URLs + key facts.
-- The Explainer Writer has a **`fetch_official_page(url)`** tool: our own fetcher, which only fetches URLs on the official-domain allow-list, strips HTML to text, caps the size, and records the fetch time. (Groq's built-in browser search is not used because it can't be restricted to official domains.)
+- The Explainer Writer has a **`fetch_official_page(url)`** tool: our own fetcher, which only fetches URLs on the official-domain allow-list, strips HTML to text, caps the size, and records the fetch time. (Provider-hosted web search is not used because it can't be restricted to official domains.)
 - The writer cites by source ID or fetched URL. Code checks every URL against the allow-list `[FE-4]`.
 - `last_checked` = the date the cited pages were fetched (or the library entry's verified date).
 - If the detected fee has no source in the library and none can be fetched from allowed domains, the run moves to `NEEDS_ATTENTION`. It never ships an ungrounded explainer.
@@ -214,13 +218,14 @@ Ranking (code): `score = share × (1 + neg_share) × recency_weight`, top 3 `[RI
 
 | Aspect | Design |
 |---|---|
-| Server | Route handler `app/api/mcp/route.ts` using the official MCP TypeScript SDK (Streamable HTTP, stateless mode). Registers **exactly two tools**, with Zod input schemas matching PRD §9.2 and §9.3. |
+| Server | Route handler `app/api/mcp/route.ts` using the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server`, `createMcpHandler` with a per-request `McpServer`). Registers **exactly two tools**, with Zod input schemas matching PRD §9.2 and §9.3. |
 | Auth | Requires `Authorization: Bearer ${MCP_INTERNAL_TOKEN}`. Only the server-side MCP client has the token; it's never sent to the browser `[MCP-8]`. |
-| Client | `lib/mcp/client.ts` connects per call, runs `tools/list` (logged, and asserts no unexpected tools), then `tools/call`. 30 s timeout. |
-| `append_to_doc` | Inserts a row in `doc_entries` (append-only; unique `(week_of)` unless `allow_duplicate: true`, set only after the operator confirms `[MCP-4]`). Returns `{ entry_id, url: "/pulse-log#<week>" }`. |
-| `create_email_draft` | Inserts a row in `email_drafts` with `status = 'draft'`. **There is no send tool, route or status transition.** Returns `{ draft_id, url: "/drafts/<id>" }`. |
+| Client | `lib/mcp/client.ts` (`@modelcontextprotocol/client`, Streamable HTTP) connects per call, runs `tools/list` (logged; fails closed unless the list is exactly the two tools), then `tools/call`. 30 s timeout. |
+| `append_to_doc` | Inserts a row in `doc_entries` (append-only; unique `(week_of)` unless `allow_duplicate: true`, set only after the operator confirms `[MCP-4]`). Then, if Google is connected, appends the entry as text to the end of the Google Doc (`documents.batchUpdate` / `insertText`) and stores the link. Returns `{ entry_id, url, google_doc_url? \| google_doc_error? }`. |
+| `create_email_draft` | Inserts a row in `email_drafts` with `status = 'draft'`. Then, if Google is connected, creates a Gmail draft (`users/me/drafts`, RFC 2822, UTF-8) and stores the link. **There is no send tool, route or status transition**; a test pins the only Gmail endpoint to drafts.create. Returns `{ draft_id, url, gmail_draft_url? \| gmail_draft_error? }`. |
 | Logging | The client logs every request and response (`mcp_calls` table) → MCP Tool-Call Log on the run page `[MCP-7]`. |
-| Swap later | Google Docs / Gmail (drafts only) can replace the tool bodies behind the same MCP tool names. Nothing else changes. |
+| Google (optional) | `lib/google/client.ts`, plain `fetch` to Google REST APIs with a refresh token (scopes `documents`, `gmail.compose`). Google is a **mirror**: the in-app write happens first, and a Google failure is returned in the tool result without undoing it. `npm run google:auth` performs the one-time sign-in and writes the refresh token to `.env` without printing it. |
+| Contract check | `contractViolations()` validates every proposal against the tool's Zod input schema when it is created or edited; violations block approval `[MCP-10]`. |
 
 **Approval binding:** each approval stores a SHA-256 of the canonical JSON payload. The MCP Executor recomputes it right before `tools/call` and refuses if it differs. An edit creates a new proposal version, which must pass validation and be approved again.
 
@@ -253,13 +258,15 @@ TypeScript types are generated from the Zod schemas in `lib/schemas.ts`. One sch
 
 | Element | Source | Notes |
 |---|---|---|
-| Agent graph (React Flow) | Static graph definition + latest `agent_events` per agent | Node badge: idle / running / waiting / done / failed (text + color). Agents vs. tool steps styled differently `[AG-8]`. Edges light up on handoff. |
+| Agent graph (CSS columns; no graph library) | Static graph definition (`components/workflow/graph-model.ts`) folded over `agent_events` | Node badge: idle / running / waiting / done / failed (text + color). Agents vs. tool steps styled differently `[AG-8]`. Edges light up on handoff. |
 | Timeline | `agent_events` ordered by `seq` | Thinking summaries, tool calls (expandable input/output JSON, truncated with "show more"), outputs, QA revisions |
 | Agent card | `llm_usage` + events | Model, tokens, duration, cost `[AG-7]` |
 | Approval banner | `run.state = AWAITING_APPROVAL` | Plain status line (§8.1) + link to the approval page |
 | MCP log | `mcp_calls` | Request/response pairs |
 
-**Live updates:** the page polls `GET /api/runs/[id]/events?after=<seq>` every 1.5 s while the run is active (cheap and serverless-friendly; avoids long-lived connections). Polling stops at a terminal or waiting state. **Replay** `[AG-6]` reuses the same component and steps through stored events with a speed control.
+**Live updates:** the page polls `GET /api/runs/[id]/events?after=<seq>` every 1.5 s while the run is active (cheap and serverless-friendly; avoids long-lived connections). Polling stops at a terminal or waiting state. **Playback** `[AG-6]` reuses the same component and steps through stored events, paced from their recorded timestamps (long waits capped, total compressed to about a minute), with 1×/2×/4× speed. **Run now for visitors** `[AG-7]`: `/run` redirects to the latest run with outputs and starts playback; no run, event or LLM call is created. Admins get a real run after a cost confirmation.
+
+**Graph:** SVG fork and join connectors (Collector → both tracks; both tracks → QA Critic) coloured from node state: dashed grey idle, flowing indigo while the next node runs, emerald when done, amber at the human gate. Running nodes pulse; clicking a node opens a side drawer with that node's thinking and tool calls. Motion respects `prefers-reduced-motion`.
 
 Event payloads hold scrubbed review snippets only, never secrets. Large tool results are stored truncated, with a hash.
 
@@ -299,7 +306,7 @@ Applicable OWASP ASVS 5.0 areas (per `code-quality.md`): authentication (passcod
 
 ## 11. Platform Limits & Budget
 
-*Check these against current Vercel and Groq docs at build time; plans and limits change.*
+*Check these against current Vercel and Anthropic docs; plans and limits change.*
 
 **Target plan: Vercel Hobby.**
 
@@ -311,14 +318,14 @@ Applicable OWASP ASVS 5.0 areas (per `code-quality.md`): authentication (passcod
 | Hobby is for personal, non-commercial use | Fits an educational project shared for review |
 | Workflow DevKit limits on Hobby (verify) | If its step or run quotas don't fit, use the DB step-machine fallback (ADR-5) |
 | Ephemeral filesystem | All state in Postgres; downloads generated on request |
-| Groq free-tier rate limits (verified 2026-11-29 from the Developer-plan table; free-plan values may be lower, check the account's limits page): gpt-oss-120b and gpt-oss-20b each ≈ 30 requests/min, 1k requests/day, **8k tokens/min, 200k tokens/day** | Agents on 120b and classification on 20b use **separate buckets**. A token-aware rate limiter paces calls and honours `retry-after`. Waits longer than a few seconds happen *between* workflow steps using the workflow's `sleep()`, so no function time is burned waiting. Classification is capped at 1,500 reviews per run (§5.3). **Expect a full run to take ~20–40 min** on the free tier. Manual runs capped at 2 per day. |
-| LLM cost | $0 on Groq's free tier. Tokens are tracked per agent and shown per run; if Claude is enabled for an agent, its cost is shown from a price table. A per-run token budget is enforced. |
+| Anthropic rate limits (the workspace's tier; Opus 5.5 limits are far above one run's needs) | A token-aware rate limiter reads the `anthropic-ratelimit-*` headers, paces calls and honours `retry-after`. Waits longer than a few seconds happen *between* workflow steps using the workflow's `sleep()`, so no function time is burned waiting; agents resume from checkpoints. Classification is capped at 1,500 reviews per run (§5.3). A full run takes about 7 minutes. Manual runs capped at 2 per day. |
+| LLM cost | About $1.90 per run on Claude Opus 5.5. Tokens and cost are tracked per agent and shown per run; a per-run token budget is enforced. Only admins can start runs (max 2 manual per day); visitors' Run now plays back the latest run at no cost. |
 
 ## 12. Configuration
 
 | Where | Keys |
 |---|---|
-| Vercel env (secret) | `GROQ_API_KEY` (required), `ANTHROPIC_API_KEY` (optional; only if an agent is set to Claude), `DATABASE_URL`, `ADMIN_PASSCODE_HASH`, `SESSION_SECRET`, `CRON_SECRET`, `MCP_INTERNAL_TOKEN` |
+| Vercel env (secret) | `ANTHROPIC_API_KEY` (required), `GROQ_API_KEY` (optional), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REFRESH_TOKEN` / `GOOGLE_DOC_ID` (optional, all four for Google targets), `DATABASE_URL`, `ADMIN_PASSCODE_HASH`, `SESSION_SECRET`, `CRON_SECRET`, `MCP_INTERNAL_TOKEN` |
 | `config/app.ts` (committed) | Play Store app ID and App Store app ID, sources enabled, window weeks (12), min fee mentions N (5), max reviews to classify (1,500), fee keyword families, domain allow-list, tone blocklist, per-agent provider / model / effort / max iterations, classification provider / model, run token budget, manual run daily cap (2), email placeholder recipients, schedule label |
 | `prompts/*.md` (committed) | One versioned system prompt per agent |
 
@@ -412,8 +419,8 @@ Agents get only read or propose tools. Real MCP calls run in the approval handle
 **ADR-2: Web approval page, passcode-protected.**
 It replaces the CLI and Streamlit options. It meets `[AP-1..5]` and works for remote mentors.
 
-**ADR-3: An in-app MCP server with simulated targets.**
-It shows real MCP (client ↔ server over Streamable HTTP) with no Google OAuth, and it's safe on a public link. The same tool names can later point at Google Docs and Gmail drafts.
+**ADR-3: An in-app MCP server, with Google as an optional mirror.**
+It shows real MCP (client ↔ server over Streamable HTTP) and works on a public link with no Google setup. When Google credentials are added, the same two tools also write to a real Google Doc and Gmail drafts, so reviewers can see real targets without the in-app record depending on Google.
 
 **ADR-4: LLM classification instead of embeddings.**
 Serverless size limits rule out local embedding models. Two-pass define-then-classify keeps counts computed in code and lets the Analyst iterate.
@@ -424,8 +431,8 @@ Durable steps fit serverless time limits, and the hook provides a clean human-in
 **ADR-6: Self-hosted agent loops instead of a hosted agent platform.**
 Hosted agent platforms (e.g. Claude Managed Agents) would run the loop, scheduling and tool confirmations for us. Here, though, the tools are mostly database queries that live in our app; the UI needs every step in our own event log; the workflow has a fixed, code-enforced shape; and the default provider is Groq. Running the loops inside Vercel workflow steps keeps all of that in one place.
 
-**ADR-8: Groq by default, behind a provider-neutral model layer.**
-*Context:* the project should run for free. *Decision:* all agents use Groq's free tier (`gpt-oss-120b`; classification on `gpt-oss-20b`) through the Vercel AI SDK, with Anthropic Claude available per agent by config once a key is added. Agents return results through a submit tool rather than provider-specific structured output, because Groq can't combine structured output with tool use. *Consequences:* zero LLM cost; slower runs because of free-tier rate limits; possibly more QA revisions than with Claude; one config line to move an agent to Claude.
+**ADR-9: Claude Opus 5.5 for all agents (supersedes ADR-8, "Groq by default").**
+*Context:* on Groq's free tier a full run took about 45 minutes, with frequent rate-limit waits and tool-argument rejections; Mistral's free tier wasn't available for the account. *Decision:* all agents and classification use Claude Opus 5.5 through the same provider-neutral model layer, billed to a separate Anthropic workspace with a spend limit. *Consequence:* runs take about 7 minutes and cost about $1.90; to protect the budget, only admins start runs and visitors' Run now plays back the latest run.
 
 **ADR-7: Polling, not WebSockets, for the live view.**
 It's simple, stateless and serverless-friendly. A 1.5 s interval meets `[AG-5]`.
@@ -438,5 +445,5 @@ It's simple, stateless and serverless-friendly. A 1.5 s interval meets `[AG-5]`.
 |---|---|
 | Workflow DevKit availability, API and Hobby quotas | Use Workflow (ADR-5) or the DB step-machine fallback |
 | Actual Hobby function limit at build time | Adjust the per-step budget (§11) if Vercel's limits differ |
-| Groq free-plan limits on the actual account | Tune `maxReviewsToClassify`, batch size and pacing (§5.3, §11) |
-| Groq model quality on long tool loops | If an agent fails QA often, switch that agent to Claude (ADR-8) once a key is added |
+| LLM spend | Separate Anthropic workspace with a spend limit; admin-only runs; visitor playback |
+| Google token expiry (OAuth apps in Testing mode issue refresh tokens that expire after 7 days) | Publish the OAuth consent screen, or rerun `npm run google:auth`; Google failures never block the in-app write |

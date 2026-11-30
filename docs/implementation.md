@@ -2,17 +2,31 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft v1 |
-| Last updated | 2026-11-29 |
+| Status | v2 (build complete) |
+| Last updated | 2026-11-30 |
 | Derived from | [`docs/architecture.md`](architecture.md) · [`docs/PRD.md`](PRD.md) |
 | Coding standards | [`docs/code-quality.md`](code-quality.md) |
-| Target | Next.js + TypeScript on Vercel Hobby · Neon Postgres · Groq (free tier) by default, Claude optional per agent |
+| Target | Next.js + TypeScript on Vercel Hobby · Neon Postgres · Claude Opus 5.5 (Groq selectable per agent) |
 
 This is the build plan: what to build, in what order, which files each step touches, and how each step is verified. Section references like `§6` point to `architecture.md`; IDs like `[MCP-3]` point to the PRD.
 
 **How to use this doc:** work through the phases in order. Each phase ends deployed to Vercel and passing its **Definition of Done (DoD)**. Tick tasks off as you go.
 
 ---
+
+## Build Status (2026-11-30)
+
+| Phase | Status |
+|---|---|
+| P0–P2 | Done; merged to `main` and live |
+| P3 Agent runtime | Done. Provider switched from Groq to Claude Opus 5.5 (ADR-9) after Groq runs took ~45 min |
+| P4 Agents & validators | Done; full local run passed (~7 min agent time, ~270k tokens, ~$1.90) |
+| P5 Orchestration | Done (Vercel Workflow); end-to-end run through approval and MCP verified locally |
+| P6 Live workflow view | Done: SVG fork/join connectors, state animations, node drawers, real-pace playback; visitors' Run now plays the latest run |
+| P7 Approval + MCP | Done; both MCP actions executed on a real run. Proposals are checked against the MCP input schema before approval (after a 200-char limit rejected a doc entry) |
+| P7b Google targets | Done (optional): MCP tools mirror to a Google Doc and Gmail drafts when `GOOGLE_*` is set |
+| P8 Hardening | Done (headers, guard tests, route checks, Gmail endpoint pinned to drafts.create) |
+| P9 Deliverables | README updated; production migration, first production run, screenshots and demo remaining |
 
 ## 0. Phase Overview
 
@@ -24,7 +38,7 @@ This is the build plan: what to build, in what order, which files each step touc
 | P3 | Agent runtime: `runAgent`, event log, tools framework, fake LLM | M3 (part) | P1 |
 | P4 | Agents 1–6 + validators, run end to end up to QA | M3 | P2, P3 |
 | P5 | Orchestration: durable workflow, state machine, Run now | M3/M4 | P4 |
-| P6 | Live Workflow view + replay | M4 | P3, P5 |
+| P6 | Live Workflow view + playback | M4 | P3, P5 |
 | P7 | Publisher, approval page, MCP server and client, Pulse Log, Drafts | M5 | P5 |
 | P8 | Hardening: limits, errors, accessibility, cost, security pass | M6 | P7 |
 | P9 | Deliverables + mentor handoff | M7 | P8 |
@@ -386,10 +400,10 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 | `papaparse` | CSV reading (seed loader) and writing (downloads) | P2 |
 | `ai`, `@ai-sdk/groq`, `@ai-sdk/anthropic` | Model layer (Groq default, Claude optional) | P3 |
 | `zod-to-json-schema` (only if the Zod version lacks built-in JSON Schema) | Structured outputs | P3 |
-| `workflow` (Vercel Workflow DevKit; confirm the package name in P0) | Orchestration | P5 |
-| `@xyflow/react` | Workflow graph | P6 |
-| `react-markdown`, `rehype-sanitize` | Safe Markdown | P6 |
-| `@modelcontextprotocol/sdk` | MCP server and client | P7 |
+| `workflow` 5.x (Vercel Workflow) | Orchestration | P5 |
+| (none) | Workflow graph is plain CSS; React Flow wasn't needed | P6 |
+| `react-markdown` | Safe Markdown (never renders raw HTML, so no sanitizer needed) | P6 |
+| `@modelcontextprotocol/server`, `@modelcontextprotocol/client` (v2) | MCP server and client | P7 |
 | `vitest`, `@playwright/test`, `@axe-core/playwright` | Tests | P1+ |
 
 Check every new dependency's maintenance status and run `npm audit` on it before adding (per `code-quality.md`).

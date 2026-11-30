@@ -1,11 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
-import { collectReviews } from "@/lib/collect/collect";
 import { db } from "@/lib/db";
 import { serverEnv } from "@/lib/env";
 import { jsonError } from "@/lib/http";
-
-/** Collection of both stores fits comfortably; this caps the function under the Hobby limit. */
-export const maxDuration = 240;
+import { RunAlreadyActiveError } from "@/lib/runs/lifecycle";
+import { startWeeklyRun } from "@/lib/runs/start";
 
 function hasValidCronSecret(request: Request): boolean {
   const header = request.headers.get("authorization") ?? "";
@@ -14,13 +12,14 @@ function hasValidCronSecret(request: Request): boolean {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-/**
- * Weekly trigger, called by Vercel Cron (Mondays 09:00 IST; see vercel.json).
- * P2: collects new reviews from both stores. P5 replaces this with "start the weekly workflow".
- */
+/** Weekly trigger from Vercel Cron (Mondays 09:00 IST; see vercel.json). Starts the durable workflow. */
 export async function GET(request: Request) {
   if (!hasValidCronSecret(request)) return jsonError(401, "Unauthorized");
-  const report = await collectReviews(db());
-  console.log(JSON.stringify({ event: "weekly_collection", ...report }));
-  return Response.json({ ok: true, report });
+  try {
+    const runId = await startWeeklyRun(db(), "cron");
+    return Response.json({ ok: true, runId });
+  } catch (error) {
+    if (error instanceof RunAlreadyActiveError) return jsonError(409, error.message);
+    return jsonError(500, error instanceof Error ? error.message : "Could not start the run");
+  }
 }

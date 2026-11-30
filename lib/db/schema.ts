@@ -22,7 +22,8 @@ export const reviewSource = pgEnum("review_source", ["play_store", "app_store"])
 /** `seed`: initial dataset loaded by the developer; `scraped`: added by scheduled collection. */
 export const reviewDataset = pgEnum("review_dataset", ["seed", "scraped"]);
 
-export const runTrigger = pgEnum("run_trigger", ["cron", "manual"]);
+/** `local`: started by the developer script (npm run pipeline:local); never counts toward the Run now cap. */
+export const runTrigger = pgEnum("run_trigger", ["cron", "manual", "local"]);
 
 export const runState = pgEnum("run_state", [
   "QUEUED",
@@ -107,8 +108,15 @@ export const runReviews = pgTable(
       .notNull()
       .references(() => reviews.id, { onDelete: "cascade" }),
     themeId: text("theme_id"),
+    /** Short per-run handle shown to agents as "R<ordinal>" (saves tokens vs. UUIDs). */
+    ordinal: integer("ordinal").notNull(),
+    /** True if this review is in the classified sample (all window reviews stay searchable). */
+    inSample: boolean("in_sample").notNull().default(false),
   },
-  (t) => [uniqueIndex("run_reviews_pk").on(t.runId, t.reviewId)],
+  (t) => [
+    uniqueIndex("run_reviews_pk").on(t.runId, t.reviewId),
+    uniqueIndex("run_reviews_ordinal").on(t.runId, t.ordinal),
+  ],
 );
 
 /** Versioned JSON outputs of each step (collection report, themes, insights, pulse, ...). */
@@ -218,6 +226,8 @@ export const docEntries = pgTable(
     runId: uuid("run_id").references(() => runs.id, { onDelete: "set null" }),
     entry: jsonb("entry").notNull(),
     allowDuplicate: boolean("allow_duplicate").notNull().default(false),
+    /** Link to the Google Doc the entry was also appended to, when Google is connected. */
+    externalUrl: text("external_url"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -235,6 +245,8 @@ export const emailDrafts = pgTable("email_drafts", {
   subject: text("subject").notNull(),
   bodyMarkdown: text("body_markdown").notNull(),
   status: text("status", { enum: ["draft"] }).notNull().default("draft"),
+  /** Link to the Gmail draft, when Google is connected. */
+  externalUrl: text("external_url"),
   createdAt: createdAt(),
 });
 
@@ -258,4 +270,19 @@ export const rateLimits = pgTable("rate_limits", {
   key: text("key").primaryKey(),
   count: integer("count").notNull().default(0),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Last-seen rate-limit state per LLM model, from provider response headers (and 429s).
+ * Shared across serverless instances so parallel agents pace themselves together.
+ */
+export const llmRateState = pgTable("llm_rate_state", {
+  model: text("model").primaryKey(),
+  remainingTokens: integer("remaining_tokens"),
+  tokensResetAt: timestamp("tokens_reset_at", { withTimezone: true }),
+  remainingRequests: integer("remaining_requests"),
+  requestsResetAt: timestamp("requests_reset_at", { withTimezone: true }),
+  /** Set from a 429 `retry-after`: no calls to this model before this time. */
+  blockedUntil: timestamp("blocked_until", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

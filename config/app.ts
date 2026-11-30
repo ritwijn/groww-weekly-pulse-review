@@ -12,7 +12,7 @@ export type AgentId =
   | "qa-critic"
   | "publisher";
 
-export type LlmProvider = "groq" | "anthropic";
+export type LlmProvider = "anthropic" | "groq";
 
 /** Mapped per provider: Groq gpt-oss `reasoning_effort`, Claude `effort`. */
 export type Effort = "low" | "medium" | "high";
@@ -21,6 +21,8 @@ export interface ModelSettings {
   provider: LlmProvider;
   model: string;
   effort: Effort;
+  /** Output cap per call. Groq counts it against tokens-per-minute, so keep request + cap under the limit. */
+  maxOutputTokens: number;
 }
 
 export interface AgentSettings extends ModelSettings {
@@ -28,21 +30,47 @@ export interface AgentSettings extends ModelSettings {
 }
 
 /**
- * Groq free tier by default. To move one agent to Claude once ANTHROPIC_API_KEY
- * is set, change its entry below, e.g. `{ ...claude, effort: "high", maxIterations: 15 }`.
+ * Groq free tier by default. Every Groq model has its own 8,000 tokens-per-minute allowance
+ * (checked 2026-11-30), so agents that run at the same time sit on different models:
+ * Theme Analyst ∥ Fee Investigator and Pulse Writer ∥ Explainer Writer.
+ * To move one agent to Claude once ANTHROPIC_API_KEY is set, change its entry below,
+ * e.g. `{ ...claude, effort: "high", maxOutputTokens: 8000, maxIterations: 15 }`.
  */
-const groqAgent: AgentSettings = {
+const gptOss120: AgentSettings = {
   provider: "groq",
   model: "openai/gpt-oss-120b",
-  effort: "high",
-  maxIterations: 15,
+  effort: "medium",
+  maxOutputTokens: 2500,
+  maxIterations: 12,
+};
+const qwen: AgentSettings = { ...gptOss120, model: "qwen/qwen3.8-27b" };
+const gptOss20: AgentSettings = { ...gptOss120, model: "openai/gpt-oss-20b" };
+
+/**
+ * Per-provider pacing. `tpm`: tokens per minute per model (requests are sized to fit, and Groq
+ * counts the output cap too). `minIntervalMs`: gap between requests.
+ */
+export const PROVIDER_LIMITS: Record<LlmProvider, { tpm: number; minIntervalMs: number }> = {
+  groq: { tpm: 8_000, minIntervalMs: 0 },
+  anthropic: { tpm: 400_000, minIntervalMs: 0 },
 };
 
-/** Optional per-agent override; requires ANTHROPIC_API_KEY. */
-export const claude = { provider: "anthropic", model: "claude-opus-5-5" } as const satisfies Pick<
-  ModelSettings,
-  "provider" | "model"
->;
+/** Kept as alternatives; switch an agent by pointing it at one of these. */
+export const alternatives = { gptOss120, qwen, gptOss20 };
+
+/**
+ * Default: Claude Opus 5.5 through the Anthropic API (its own key and workspace spend limit,
+ * separate from any claude.ai account). Cheaper alternatives are a one-line change here,
+ * e.g. model "claude-sonnet-5-5" or "claude-haiku-5-5".
+ */
+const claudeAgent: AgentSettings = {
+  provider: "anthropic",
+  model: "claude-opus-5-5",
+  effort: "high",
+  // Adaptive thinking counts toward the output cap, so leave room for reasoning plus the answer.
+  maxOutputTokens: 16_000,
+  maxIterations: 12,
+};
 
 export const appConfig = {
   appName: "Groww Weekly Pulse",
@@ -67,10 +95,15 @@ export const appConfig = {
     quoteCount: 3,
     maxQuoteWords: 40,
     minFeeMentions: 5,
-    classifyBatchSize: 100,
+    /** Small batches keep each classification request well under free-tier tokens-per-minute limits. */
+    classifyBatchSize: 50,
     /** Free-tier budget: classify at most this many reviews per run (stratified sample beyond it). */
     maxReviewsToClassify: 1500,
     otherBucketMaxShare: 0.15,
+    /** Review text is shortened to this many characters in agent tool results (full text is kept for quotes). */
+    snippetChars: 160,
+    /** Agents keep only the most recent tool results in context; older ones are trimmed. */
+    keepRecentToolResults: 2,
   },
 
   outputs: {
@@ -113,17 +146,17 @@ export const appConfig = {
   ],
 
   agents: {
-    "theme-analyst": groqAgent,
-    "fee-investigator": groqAgent,
-    "quote-curator": { ...groqAgent, effort: "medium" },
-    "pulse-writer": groqAgent,
-    "explainer-writer": groqAgent,
-    "qa-critic": groqAgent,
-    publisher: { ...groqAgent, effort: "medium" },
+    "theme-analyst": claudeAgent,
+    "fee-investigator": claudeAgent,
+    "quote-curator": { ...claudeAgent, effort: "medium" },
+    "pulse-writer": claudeAgent,
+    "explainer-writer": claudeAgent,
+    "qa-critic": claudeAgent,
+    publisher: { ...claudeAgent, effort: "medium" },
   } satisfies Record<AgentId, AgentSettings>,
 
   /** Separate Groq model = separate rate-limit bucket from the agents. */
-  classification: { provider: "groq", model: "openai/gpt-oss-20b", effort: "low" } satisfies ModelSettings,
+  classification: { provider: "anthropic", model: "claude-opus-5-5", effort: "low", maxOutputTokens: 8000 } satisfies ModelSettings,
 
   limits: {
     runTokenBudget: 1_500_000,

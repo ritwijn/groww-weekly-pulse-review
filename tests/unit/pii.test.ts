@@ -28,6 +28,8 @@ describe("scrubPii", () => {
     "lost 150000 in one trade",
     "@groww please fix this",
     "dear @Groww team",
+    "Week of 2026-11-30",
+    "Last checked: 2026-11-30",
   ])("keeps ordinary numbers in %s", (input) => {
     expect(scrubPii(input)).toBe(input);
   });
