@@ -34,15 +34,20 @@ export function StageList({ steps, className }: { steps: WeekStep[]; className?:
       {steps.map((s, i) => {
         const Icon = ICONS[i];
         return (
-          <li key={s.title} className="relative flex items-start gap-4 rounded-2xl px-3 py-3">
+          <li
+            key={s.title}
+            className={cn("relative flex items-start gap-4 rounded-2xl px-3 py-3 transition-colors duration-300", s.state === "active" && "bg-indigo-50/60", s.state === "waiting" && "bg-amber-50/70")}
+          >
             {i < steps.length - 1 && (
-              <span aria-hidden className={cn("absolute top-12 left-[1.95rem] h-[calc(100%-2rem)] w-0.5 rounded-full", s.state === "done" ? "bg-emerald-deep" : "bg-slate-200")} />
+              <span aria-hidden className="absolute top-12 left-[1.95rem] h-[calc(100%-2rem)] w-0.5 overflow-hidden rounded-full bg-slate-200">
+                <span className={cn("block w-full rounded-full bg-emerald-deep transition-[height] duration-500 ease-out", s.state === "done" ? "h-full" : "h-0")} />
+              </span>
             )}
             <span className={cn("relative z-10 grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-300", dot[s.state])}>
               {s.state === "done" ? <Check className="pop-in size-4" aria-hidden /> : s.state === "failed" ? <X className="size-4" aria-hidden /> : <Icon className="size-4" aria-hidden />}
             </span>
             <div className="min-w-0 pt-0.5">
-              <p className="text-[15px] font-semibold text-ink">{s.title}</p>
+              <p className={cn("text-[15px] font-semibold transition-colors", s.state === "todo" ? "text-slate-700" : "text-ink")}>{s.title}</p>
               <p className="mt-0.5 text-[13px] leading-snug text-slate-500">{s.detail}</p>
             </div>
           </li>

@@ -10,7 +10,8 @@ import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
 import { docDestinations, draftDestinations, SavedTo } from "@/components/saved-to";
 import { DataSummary } from "@/components/data-summary";
-import { STEP_INTROS, STEP_TITLES, StageList, type WeekStep } from "@/components/week-steps";
+import { StagePreview } from "@/components/stage-preview";
+import { STEP_TITLES, StageList, type WeekStep } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { isAdmin } from "@/lib/auth/session";
@@ -46,7 +47,8 @@ function Hero({
 }: {
   title: string;
   subtitle: string;
-  steps: WeekStep[];
+  /** The run's stages, or "preview" for the looping visitor animation. */
+  steps: WeekStep[] | "preview";
   actions: ReactNode;
   footnote?: ReactNode;
   teamLabel?: string;
@@ -68,7 +70,7 @@ function Hero({
       </div>
       <div className="rounded-[22px] bg-white p-4 shadow-raised ring-1 ring-black/[0.04] sm:p-5">
         <p className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">{teamLabel}</p>
-        <StageList steps={steps} />
+        {steps === "preview" ? <StagePreview /> : <StageList steps={steps} />}
       </div>
     </section>
   );
@@ -99,7 +101,7 @@ function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
       <Hero
         title="Groww Weekly Pulse"
         subtitle="Read Groww app reviews, spot the top issues, explain the most confusing fee, and draft the weekly team update."
-        steps={STEP_TITLES.map((title, i) => ({ title, detail: STEP_INTROS[i], state: "todo" as const }))}
+        steps="preview"
         actions={
           <>
             {hasRun ? (
