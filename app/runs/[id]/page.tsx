@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
-import { Markdown } from "@/components/markdown";
-import { PageHeader } from "@/components/page-header";
+import { ExplainerView } from "@/components/explainer-view";
+import { MetricCard, Panel, Pill, ShareBar } from "@/components/kit";
+import { PulseView } from "@/components/pulse-view";
 import { RunStatus } from "@/components/run-status";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import type { LiveEvent } from "@/components/workflow/graph-model";
 import { db } from "@/lib/db";
 import { readEvents } from "@/lib/events";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
+import { getRunOverview } from "@/lib/queries/dashboard";
 import { getRunDetail } from "@/lib/queries/runs";
 import type { RunStateName } from "@/lib/ui/status";
 
@@ -40,29 +42,49 @@ async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
   const totalTokens = usage.reduce((t, u) => t + u.inputTokens + u.outputTokens, 0);
   const totalCost = usage.reduce((t, u) => t + Number(u.costUsd ?? 0), 0);
 
+  const overview = await getRunOverview(id);
+  const engines = [...new Set(usage.map((u) => u.model.split("/").pop()))].join(", ") || "—";
+  const gateLabel =
+    run.state === "AWAITING_APPROVAL"
+      ? `${[proposals.doc, proposals.email].filter((p) => p?.status === "pending").length} approval(s) required`
+      : proposals.doc || proposals.email
+        ? `doc ${proposals.doc?.status ?? "—"} · email ${proposals.email?.status ?? "—"}`
+        : "not reached";
+
   return (
     <>
-      <PageHeader
-        title={`Run · ${formatDateTimeIst(run.startedAt)}`}
-        description={`${run.trigger === "cron" ? "Weekly scheduled run" : "Manual run"}${
-          reviewSet ? ` · ${formatNumber(reviewSet.reviewCount)} reviews in window, ${formatNumber(reviewSet.sampleSize)} classified${reviewSet.sampled ? " (sample)" : ""}` : ""
-        } · ${formatNumber(totalTokens)} tokens · $${totalCost.toFixed(2)}`}
-        actions={
-          run.state === "AWAITING_APPROVAL" || proposals.doc || proposals.email ? (
-            <Link href={`/runs/${id}/approve`} className={buttonVariants()}>
-              {run.state === "AWAITING_APPROVAL" ? "Review & approve" : "Approval page"}
-            </Link>
-          ) : null
-        }
-      />
-      <RunStatus
-        className="mb-6"
-        state={run.state as RunStateName}
-        error={run.error}
-        sampleSize={reviewSet?.sampleSize}
-        doc={proposals.doc?.status}
-        email={proposals.email?.status}
-      />
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Execution trace · #{run.id.slice(0, 8)}</h1>
+          <div className="mt-2">
+            <RunStatus
+              state={run.state as RunStateName}
+              error={run.error}
+              sampleSize={reviewSet?.sampleSize}
+              doc={proposals.doc?.status}
+              email={proposals.email?.status}
+              trigger={run.trigger}
+            />
+          </div>
+        </div>
+        {(run.state === "AWAITING_APPROVAL" || proposals.doc || proposals.email) && (
+          <Link href={`/runs/${id}/approve`} className={buttonVariants({ className: "bg-gate text-amber-950 hover:bg-amber-400" })}>
+            {run.state === "AWAITING_APPROVAL" ? "Jump to approval gate" : "Approval page"}
+          </Link>
+        )}
+      </div>
+      <div className="mb-8 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <MetricCard label="Trigger" value={run.trigger === "cron" ? "Weekly cron" : run.trigger === "local" ? "Local test" : "Run now"} hint={formatDateTimeIst(run.startedAt)} />
+        <MetricCard label="Inference engine" value={<span className="text-sm">{engines}</span>} />
+        <MetricCard label="Inference spend" value={`$${totalCost.toFixed(2)}`} hint={`${formatNumber(totalTokens)} tokens`} tone="emerald" />
+        <MetricCard
+          label="Reviews"
+          value={reviewSet ? formatNumber(reviewSet.reviewCount) : "—"}
+          hint={reviewSet ? `${formatNumber(reviewSet.sampleSize)} classified${reviewSet.sampled ? " (sample)" : ""}` : undefined}
+        />
+        <MetricCard label="MCP calls" value={calls.filter((c) => c.method === "tools/call").length} hint="after approval only" tone="indigo" />
+        <MetricCard label="Gate status" value={<span className="text-sm">{gateLabel}</span>} tone="amber" />
+      </div>
 
       <Tabs defaultValue="workflow">
         <TabsList className="mb-4 flex-wrap">
@@ -75,7 +97,7 @@ async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
         </TabsList>
 
         <TabsContent value="workflow">
-          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} />
+          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} />
         </TabsContent>
 
         <TabsContent value="insights" className="space-y-6">
@@ -99,8 +121,20 @@ async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
                     <TableRow key={t.id}>
                       <TableCell className="whitespace-normal">
                         <span className="font-medium">{t.label}</span>
-                        {insights.top_themes.includes(t.id) && <Badge className="ml-2">Top 3</Badge>}
+                        {insights.top_themes.includes(t.id) && (
+                          <Pill tone="emerald" className="ml-2">
+                            Top 3
+                          </Pill>
+                        )}
+                        {t.kind === "praise" && (
+                          <Pill tone="slate" className="ml-2">
+                            praise
+                          </Pill>
+                        )}
                         <p className="text-xs text-muted-foreground">{t.description}</p>
+                        <div className="mt-1.5 max-w-xs">
+                          <ShareBar pct={t.sharePct} tone={t.kind === "praise" ? "emerald" : t.id === "T0" ? "slate" : "indigo"} />
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">{formatNumber(t.count)}</TableCell>
                       <TableCell className="text-right">{t.sharePct}%</TableCell>
@@ -141,7 +175,13 @@ async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
         </TabsContent>
 
         <TabsContent value="pulse">
-          {pulse ? <Markdown>{pulse.markdown}</Markdown> : <p className="text-sm text-muted-foreground">Not written yet.</p>}
+          {pulse && insights && overview ? (
+            <Panel className="p-6">
+              <PulseView insights={insights} draft={pulse.draft} markdown={pulse.markdown} quotes={overview.quotes} />
+            </Panel>
+          ) : (
+            <p className="text-sm text-muted-foreground">Not written yet.</p>
+          )}
           {qa && (
             <p className="mt-4 text-xs text-muted-foreground">
               QA: {qa.status === "pass" ? "passed" : "revisions requested"}. {qa.notes}
@@ -152,7 +192,9 @@ async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
         <TabsContent value="explainer">
           {explainer ? (
             <>
-              <Markdown>{explainer.markdown}</Markdown>
+              <Panel className="max-w-3xl p-6">
+                <ExplainerView explainer={explainer.explainer} />
+              </Panel>
               {explainer.fetched?.length ? (
                 <p className="mt-4 text-xs text-muted-foreground">Pages fetched this run: {explainer.fetched.map((f) => f.url).join(", ")}</p>
               ) : null}
