@@ -24,16 +24,17 @@ export const metadata: Metadata = { title: "Run" };
 
 const ACTIVE = new Set(["QUEUED", "COLLECTING", "ANALYZING", "WRITING", "REVIEWING", "PUBLISHING"]);
 
-export default function RunPage({ params }: PageProps<"/runs/[id]">) {
+export default function RunPage({ params, searchParams }: PageProps<"/runs/[id]">) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Loading run…</p>}>
-      <RunDetail params={params} />
+      <RunDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
+async function RunDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
+  const autoplay = (await searchParams).replay === "1";
   if (!z.string().uuid().safeParse(id).success) notFound();
   const detail = await getRunDetail(id);
   if (!detail) notFound();
@@ -97,7 +98,7 @@ async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
         </TabsList>
 
         <TabsContent value="workflow">
-          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} />
+          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} autoplay={autoplay} />
         </TabsContent>
 
         <TabsContent value="insights" className="space-y-6">

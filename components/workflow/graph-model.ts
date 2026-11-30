@@ -53,6 +53,8 @@ export function nodeStates(events: LiveEvent[]): Record<string, NodeState> {
     switch (e.type) {
       case "agent.started":
         set(e.agentId, { status: "running", model: p.model as string | undefined, promptVersion: p.promptVersion as string | undefined, detail: undefined });
+        // Classification is finished once the Quote Curator (or a theme refinement) starts using it.
+        if (e.agentId === "quote-curator" && states.classifier.status === "running") set("classifier", { status: "done", detail: undefined });
         break;
       case "agent.resumed":
         set(e.agentId, { status: "running", detail: "resumed after a rate-limit wait" });
@@ -108,3 +110,40 @@ export const AGENT_LABEL: Record<string, string> = Object.fromEntries([
   ...NODES.map((n) => [n.id, n.label]),
   ["orchestrator", "Orchestrator"],
 ]);
+
+export type LinkState = "idle" | "flow" | "done" | "gate" | "failed";
+
+/** Colour/animation of the connector leading into a node, from that node's status. */
+export function linkInto(status: NodeStatus | undefined, isGate = false): LinkState {
+  switch (status) {
+    case "running":
+      return "flow";
+    case "waiting":
+      return isGate ? "gate" : "flow";
+    case "done":
+      return "done";
+    case "failed":
+      return "failed";
+    default:
+      return "idle";
+  }
+}
+
+/** Events that belong to one node (for the node detail drawer). */
+export function eventsFor(nodeId: string, events: LiveEvent[]): LiveEvent[] {
+  if (nodeId === "admin") return events.filter((e) => e.type === "approval.requested" || e.type === "approval.decided");
+  if (nodeId === "mcp-executor") return events.filter((e) => e.type === "mcp.call" || e.agentId === "mcp-executor");
+  return events.filter((e) => e.agentId === nodeId);
+}
+
+/**
+ * Real-pace replay: the delay before each event mirrors the gap in the recording, compressed so a
+ * whole run plays in about `targetMs` (long rate-limit waits are capped so they don't dominate).
+ */
+export function replayDelays(events: LiveEvent[], targetMs = 60_000): number[] {
+  const gaps = events.map((e, i) => (i === 0 ? 0 : Math.max(0, new Date(e.createdAt).getTime() - new Date(events[i - 1].createdAt).getTime())));
+  const capped = gaps.map((g) => Math.min(g, 8_000));
+  const total = capped.reduce((a, b) => a + b, 0) || 1;
+  const scale = targetMs / total;
+  return capped.map((g) => Math.max(25, Math.min(1_500, g * scale)));
+}

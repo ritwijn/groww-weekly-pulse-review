@@ -72,3 +72,35 @@ describe("email body", () => {
     expect(args.body_markdown).not.toContain("# Groww Weekly Product Pulse, Week of");
   });
 });
+
+describe("workflow graph states", async () => {
+  const { nodeStates, replayDelays, linkInto } = await import("@/components/workflow/graph-model");
+  const ev = (seq: number, agentId: string, type: string, payload: Record<string, unknown> = {}, at = seq * 1000) => ({
+    seq,
+    agentId,
+    type,
+    payload,
+    createdAt: new Date(1_700_000_000_000 + at).toISOString(),
+  });
+
+  it("marks the classifier done once the quote curator starts", () => {
+    const s = nodeStates([ev(1, "theme-analyst", "agent.handoff", { to: "classifier" }), ev(2, "classifier", "tool.result", { batch: 1 }), ev(3, "quote-curator", "agent.started")]);
+    expect(s.classifier.status).toBe("done");
+    expect(s["quote-curator"].status).toBe("running");
+  });
+
+  it("only marks the human gate done when a decision exists", () => {
+    expect(nodeStates([ev(1, "orchestrator", "run.state", { state: "COMPLETED" })]).admin.status).toBe("idle");
+    expect(
+      nodeStates([ev(1, "admin", "approval.decided", { action: "doc", decision: "approved" }), ev(2, "orchestrator", "run.state", { state: "COMPLETED" })]).admin.status,
+    ).toBe("done");
+  });
+
+  it("compresses replay timing and caps long waits", () => {
+    const d = replayDelays([ev(1, "a", "x", {}, 0), ev(2, "a", "x", {}, 1_000), ev(3, "a", "x", {}, 600_000)], 10_000);
+    expect(d[0]).toBe(25);
+    expect(d[2]).toBeLessThanOrEqual(1_500);
+    expect(linkInto("running")).toBe("flow");
+    expect(linkInto("waiting", true)).toBe("gate");
+  });
+});

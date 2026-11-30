@@ -1,10 +1,21 @@
 "use client";
 
-import { ArrowDown, Gavel, GitFork, Pause, Play } from "lucide-react";
+import { Check, Film, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { AGENT_LABEL, type LiveEvent, NODES, type NodeState, nodeStates, type NodeStatus } from "./graph-model";
+import {
+  AGENT_LABEL,
+  eventsFor,
+  type LinkState,
+  linkInto,
+  type LiveEvent,
+  NODES,
+  type NodeState,
+  nodeStates,
+  type NodeStatus,
+  replayDelays,
+} from "./graph-model";
 
 const POLL_MS = 1500;
 
@@ -16,24 +27,45 @@ const statusPill: Record<NodeStatus, { text: string; cls: string }> = {
   failed: { text: "Failed", cls: "bg-red-50 text-red-700 ring-red-200" },
 };
 const cardBorder: Record<NodeStatus, string> = {
-  idle: "border-dashed border-slate-200 bg-white/60",
-  running: "border-agent shadow-raised",
-  waiting: "border-gate shadow-raised",
-  done: "border-line",
+  idle: "border-dashed border-slate-200 bg-white/70",
+  running: "border-agent node-running",
+  waiting: "border-gate",
+  done: "border-emerald-200",
   failed: "border-red-400",
+};
+const linkStroke: Record<LinkState, string> = {
+  idle: "#cbd5e1",
+  flow: "#6366f1",
+  done: "#00b386",
+  gate: "#f59e0b",
+  failed: "#ef4444",
 };
 
 /**
- * Live workflow view [AG-5, AG-6]: polls the run's event log while active and redraws the agent
- * topology and timeline; finished runs can be replayed step by step.
+ * Live workflow view [AG-5, AG-6]. While a run is active it polls the event log; finished runs can
+ * be replayed at real pace (compressed to about a minute). `autoplay` starts a replay on load.
  */
-export function LiveWorkflow({ runId, initialEvents, initialActive, approveHref }: { runId: string; initialEvents: LiveEvent[]; initialActive: boolean; approveHref?: string }) {
+export function LiveWorkflow({
+  runId,
+  initialEvents,
+  initialActive,
+  approveHref,
+  autoplay,
+}: {
+  runId: string;
+  initialEvents: LiveEvent[];
+  initialActive: boolean;
+  approveHref?: string;
+  autoplay?: boolean;
+}) {
   const [events, setEvents] = useState<LiveEvent[]>(initialEvents);
   const [active, setActive] = useState(initialActive);
-  const [replayAt, setReplayAt] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(4);
+  const [replayAt, setReplayAt] = useState<number | null>(autoplay && !initialActive ? 0 : null);
+  const [playing, setPlaying] = useState(Boolean(autoplay && !initialActive));
+  const [speed, setSpeed] = useState(1);
+  const [openNode, setOpenNode] = useState<string | null>(null);
   const lastSeq = useRef(initialEvents.at(-1)?.seq ?? 0);
+  const delays = useMemo(() => replayDelays(events), [events]);
 
   useEffect(() => {
     if (!active) return;
@@ -64,16 +96,15 @@ export function LiveWorkflow({ runId, initialEvents, initialActive, approveHref 
     };
   }, [active, runId]);
 
-  // Playback stops by itself at the end: "playing" only counts while there are events left.
   const isPlaying = playing && replayAt !== null && replayAt < events.length;
   useEffect(() => {
-    if (!isPlaying) return;
-    const t = setTimeout(() => setReplayAt((i) => (i === null ? null : i + 1)), 1000 / speed);
+    if (!isPlaying || replayAt === null) return;
+    const t = setTimeout(() => setReplayAt((i) => (i === null ? null : i + 1)), (delays[replayAt] ?? 100) / speed);
     return () => clearTimeout(t);
-  }, [isPlaying, replayAt, speed]);
+  }, [isPlaying, replayAt, speed, delays]);
 
   const position = replayAt ?? events.length;
-  const visible = events.slice(0, position);
+  const visible = useMemo(() => events.slice(0, position), [events, position]);
   const states = useMemo(() => nodeStates(visible), [visible]);
   const models = useMemo(() => {
     const m: Record<string, string> = {};
@@ -81,15 +112,16 @@ export function LiveWorkflow({ runId, initialEvents, initialActive, approveHref 
     return m;
   }, [events]);
 
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
     if (isPlaying) return setPlaying(false);
     if (replayAt === null || replayAt >= events.length) setReplayAt(0);
     setPlaying(true);
-  };
+  }, [isPlaying, replayAt, events.length]);
+
+  const replaying = replayAt !== null && replayAt < events.length;
 
   return (
     <div className="space-y-6">
-      {/* Replay bar */}
       <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-white p-4 shadow-card">
         <button
           type="button"
@@ -98,11 +130,17 @@ export function LiveWorkflow({ runId, initialEvents, initialActive, approveHref 
           aria-label={isPlaying ? "Pause replay" : "Replay run"}
           className="grid size-11 place-items-center rounded-xl bg-emerald-brand text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] disabled:opacity-40"
         >
-          {isPlaying ? <Pause className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
+          {isPlaying ? (
+            <Pause className="size-5" aria-hidden />
+          ) : replayAt !== null && replayAt >= events.length ? (
+            <RotateCcw className="size-5" aria-hidden />
+          ) : (
+            <Play className="size-5" aria-hidden />
+          )}
         </button>
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
-          <span aria-hidden className={cn("size-2 rounded-full", active ? "bg-red-500 animate-pulse-dot" : "bg-slate-400")} />
-          {active ? "LIVE" : replayAt !== null ? "REPLAY" : "RECORDED"}
+          <span aria-hidden className={cn("size-2 rounded-full", active ? "bg-red-500 animate-pulse-dot" : replaying ? "bg-agent animate-pulse-dot" : "bg-slate-400")} />
+          {active ? "LIVE" : replaying ? "REPLAY · no new AI calls" : "RECORDED"}
         </span>
         <span className="font-mono text-sm text-ink" aria-live="polite">
           {position} / {events.length} events
@@ -121,7 +159,7 @@ export function LiveWorkflow({ runId, initialEvents, initialActive, approveHref 
           className="h-1.5 min-w-40 flex-1 cursor-pointer accent-[#00b386] disabled:cursor-default"
         />
         <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs" role="group" aria-label="Replay speed">
-          {[1, 4, 16].map((s) => (
+          {[1, 2, 4].map((s) => (
             <button
               key={s}
               type="button"
@@ -135,18 +173,38 @@ export function LiveWorkflow({ runId, initialEvents, initialActive, approveHref 
         </div>
       </div>
 
-      <Topology states={states} models={models} approveHref={approveHref} />
+      {autoplay && !active && (
+        <p className="flex items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 ring-1 ring-indigo-100">
+          <Film className="size-4" aria-hidden />
+          You&rsquo;re watching a replay of this real run&rsquo;s recorded events at real pace (compressed). No new AI calls are made.
+        </p>
+      )}
+
+      <Topology states={states} models={models} approveHref={approveHref} onOpen={setOpenNode} />
       <Timeline events={visible} />
+      {openNode && (
+        <NodeDrawer nodeId={openNode} events={eventsFor(openNode, visible)} state={states[openNode]} model={models[openNode]} onClose={() => setOpenNode(null)} />
+      )}
     </div>
   );
 }
 
-function NodeCard({ id, states, models, className }: { id: string; states: Record<string, NodeState>; models: Record<string, string>; className?: string }) {
+/* ---------- Topology ---------- */
+
+function NodeCard({ id, states, models, onOpen }: { id: string; states: Record<string, NodeState>; models: Record<string, string>; onOpen: (id: string) => void }) {
   const node = NODES.find((n) => n.id === id)!;
   const s = states[id] ?? { status: "idle" as NodeStatus };
   const pill = statusPill[s.status];
   return (
-    <div tabIndex={0} className={cn("rounded-xl border-2 bg-white p-3.5 outline-none transition focus-visible:ring-2 focus-visible:ring-ring", cardBorder[s.status], className)}>
+    <button
+      type="button"
+      onClick={() => onOpen(id)}
+      className={cn(
+        "relative w-full rounded-xl border-2 bg-white p-3.5 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        cardBorder[s.status],
+      )}
+      aria-label={`${node.label}: ${pill.text}. Open details`}
+    >
       <div className="flex items-start justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-semibold text-ink">
           <span
@@ -159,7 +217,10 @@ function NodeCard({ id, states, models, className }: { id: string; states: Recor
           />
           {node.label}
         </p>
-        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", pill.cls)}>{pill.text}</span>
+        <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset transition-colors duration-300", pill.cls)}>
+          {s.status === "done" && <Check className="pop-in size-3" aria-hidden />}
+          {pill.text}
+        </span>
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
         <span>{node.kind}</span>
@@ -173,18 +234,73 @@ function NodeCard({ id, states, models, className }: { id: string; states: Recor
           {s.durationMs ? `${Math.round(s.durationMs / 1000)} s` : ""}
         </p>
       )}
+    </button>
+  );
+}
+
+const dashCls = (s: LinkState) => (s === "flow" ? "connector-flow" : s === "idle" ? "[stroke-dasharray:4_4]" : "");
+
+/** Fixed-size arrowhead, drawn separately so stretched lines never distort it. */
+function ArrowHead({ state, className }: { state: LinkState; className?: string }) {
+  return (
+    <svg className={cn("size-3", className)} viewBox="0 0 12 12" aria-hidden>
+      <path d="M2 3 L6 9 L10 3" fill="none" stroke={linkStroke[state]} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A vertical connector: a line (fixed or growing) ending in an arrowhead. */
+function VLink({ state, grow }: { state: LinkState; grow?: boolean }) {
+  return (
+    <div className={cn("flex flex-col items-center", grow ? "min-h-7 flex-1" : "h-7")} aria-hidden>
+      <svg className="w-0.5 flex-1 overflow-visible" preserveAspectRatio="none" viewBox="0 0 2 10">
+        <line x1="1" y1="0" x2="1" y2="10" stroke={linkStroke[state]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(state)} />
+      </svg>
+      <ArrowHead state={state} className="-mt-1" />
     </div>
   );
 }
 
-const Down = () => (
-  <div className="flex justify-center py-1 text-slate-300" aria-hidden>
-    <ArrowDown className="size-4" />
-  </div>
-);
+/** Fork (one into two) or join (two into one) between full-width rows. */
+function Branch({ kind, left, right, out }: { kind: "fork" | "join"; left: LinkState; right: LinkState; out?: LinkState }) {
+  const l = kind === "fork" ? "M50 0 V18 H25 V40" : "M25 0 V20 H50";
+  const r = kind === "fork" ? "M50 0 V18 H75 V40" : "M75 0 V20 H50";
+  return (
+    <div className="relative hidden h-12 md:block" aria-hidden>
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 40" preserveAspectRatio="none">
+        <path d={l} fill="none" stroke={linkStroke[left]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(left)} />
+        <path d={r} fill="none" stroke={linkStroke[right]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(right)} />
+        {kind === "join" && <path d="M50 20 V40" fill="none" stroke={linkStroke[out ?? "idle"]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(out ?? "idle")} />}
+      </svg>
+      {kind === "fork" ? (
+        <>
+          <ArrowHead state={left} className="absolute -bottom-1 left-1/4 -translate-x-1/2" />
+          <ArrowHead state={right} className="absolute -bottom-1 left-3/4 -translate-x-1/2" />
+        </>
+      ) : (
+        <ArrowHead state={out ?? "idle"} className="absolute -bottom-1 left-1/2 -translate-x-1/2" />
+      )}
+    </div>
+  );
+}
 
-function Topology({ states, models, approveHref }: { states: Record<string, NodeState>; models: Record<string, string>; approveHref?: string }) {
+function Topology({
+  states,
+  models,
+  approveHref,
+  onOpen,
+}: {
+  states: Record<string, NodeState>;
+  models: Record<string, string>;
+  approveHref?: string;
+  onOpen: (id: string) => void;
+}) {
+  const st = (id: string) => states[id]?.status;
+  const into = (id: string) => linkInto(st(id), id === "admin");
   const gate = states.admin ?? { status: "idle" as NodeStatus };
+  const card = (id: string) => <NodeCard id={id} states={states} models={models} onOpen={onOpen} />;
+  const branchReady = (last: string): LinkState => (st(last) === "done" ? "done" : st(last) === "failed" ? "failed" : "idle");
+
   return (
     <section aria-label="Agent graph" className="rounded-2xl border border-line bg-white p-6 shadow-card">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
@@ -192,44 +308,62 @@ function Topology({ states, models, approveHref }: { states: Record<string, Node
           <h3 className="flex items-center gap-2 font-heading text-lg font-semibold text-ink">
             <GitFork className="size-5 text-emerald-deep" aria-hidden /> Agent state machine &amp; parallel branches
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500">Focus a node to read its state. Counts and checks are code; agents choose their own tool calls.</p>
+          <p className="mt-0.5 text-xs text-slate-500">Click any node for its reasoning and tool calls. Counts and checks are code; agents choose their own tool calls.</p>
         </div>
         <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-brand" aria-hidden />Tool step</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-agent" aria-hidden />AI agent</span>
           <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-gate" aria-hidden />Human gate</span>
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-agent" aria-hidden />flowing</span>
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-emerald-deep" aria-hidden />done</span>
         </div>
       </div>
 
-      <div className="mx-auto max-w-md">
-        <NodeCard id="collector" states={states} models={models} />
+      <div className="mx-auto max-w-md">{card("collector")}</div>
+      <Branch kind="fork" left={into("theme-analyst")} right={into("fee-investigator")} />
+      <div className="md:hidden">
+        <VLink state={into("theme-analyst")} />
       </div>
-      <Down />
+
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
+        <div className="flex flex-col rounded-xl bg-slate-50 p-3 ring-1 ring-line">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-agent-deep">Track A · themes &amp; pulse</p>
-          <NodeCard id="theme-analyst" states={states} models={models} />
-          <Down />
-          <NodeCard id="classifier" states={states} models={models} />
-          <Down />
-          <NodeCard id="quote-curator" states={states} models={models} />
-          <Down />
-          <NodeCard id="pulse-writer" states={states} models={models} />
+          {card("theme-analyst")}
+          <VLink state={into("classifier")} />
+          {card("classifier")}
+          <VLink state={into("quote-curator")} />
+          {card("quote-curator")}
+          <VLink state={into("pulse-writer")} />
+          {card("pulse-writer")}
         </div>
-        <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
+        <div className="flex flex-col rounded-xl bg-slate-50 p-3 ring-1 ring-line">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-gate-deep">Track B · fee clarifier</p>
-          <NodeCard id="fee-investigator" states={states} models={models} />
-          <Down />
-          <NodeCard id="explainer-writer" states={states} models={models} />
+          {card("fee-investigator")}
+          <VLink state={into("explainer-writer")} />
+          {card("explainer-writer")}
+          {/* Track B is shorter; this line carries it down to where both branches join. */}
+          <VLink state={branchReady("explainer-writer")} grow />
         </div>
       </div>
-      <Down />
-      <div className="mx-auto max-w-lg space-y-0">
-        <NodeCard id="qa-critic" states={states} models={models} />
-        <Down />
-        <NodeCard id="publisher" states={states} models={models} />
-        <Down />
-        <div className={cn("rounded-2xl p-5 ring-1", gate.status === "waiting" ? "bg-amber-50 ring-amber-300 shadow-raised" : "bg-white ring-line")}>
+
+      <Branch kind="join" left={branchReady("pulse-writer")} right={branchReady("explainer-writer")} out={into("qa-critic")} />
+      <div className="md:hidden">
+        <VLink state={into("qa-critic")} />
+      </div>
+
+      <div className="mx-auto max-w-lg">
+        {card("qa-critic")}
+        <VLink state={into("publisher")} />
+        {card("publisher")}
+        <VLink state={into("admin")} />
+        <button
+          type="button"
+          onClick={() => onOpen("admin")}
+          className={cn(
+            "w-full rounded-2xl p-5 text-left ring-1 transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            gate.status === "waiting" ? "gate-waiting bg-amber-50 ring-amber-300" : gate.status === "done" ? "bg-emerald-50/60 ring-emerald-200" : "bg-white ring-line",
+          )}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-xl bg-gate text-amber-950">
@@ -241,18 +375,70 @@ function Topology({ states, models, approveHref }: { states: Record<string, Node
               </div>
             </div>
             {approveHref && gate.status === "waiting" && (
-              <Link href={approveHref} className="rounded-lg bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
+              <Link href={approveHref} onClick={(e) => e.stopPropagation()} className="rounded-lg bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
                 Review &amp; approve
               </Link>
             )}
           </div>
-        </div>
-        <Down />
-        <NodeCard id="mcp-executor" states={states} models={models} />
+        </button>
+        <VLink state={into("mcp-executor")} />
+        {card("mcp-executor")}
       </div>
     </section>
   );
 }
+
+/* ---------- Node drawer ---------- */
+
+function NodeDrawer({ nodeId, events, state, model, onClose }: { nodeId: string; events: LiveEvent[]; state?: NodeState; model?: string; onClose: () => void }) {
+  const node = NODES.find((n) => n.id === nodeId)!;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const s = state ?? { status: "idle" as NodeStatus };
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`${node.label} details`}>
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/20 backdrop-blur-[2px] animate-in fade-in" />
+      <aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-200">
+        <header className="flex items-start justify-between gap-3 border-b border-line p-5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">{node.kind}</p>
+            <h2 className="font-heading text-xl font-semibold text-ink">{node.label}</h2>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", statusPill[s.status].cls)}>{statusPill[s.status].text}</span>
+              {model && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">{model}</span>}
+              {s.tokens ? <span className="font-mono">{s.tokens.toLocaleString("en-IN")} tokens</span> : null}
+              {s.durationMs ? <span className="font-mono">{Math.round(s.durationMs / 1000)} s</span> : null}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close details">
+            <X className="size-5" />
+          </button>
+        </header>
+        <ol className="flex-1 space-y-3 overflow-y-auto p-5">
+          {events.length === 0 && <li className="text-sm text-slate-500">Nothing recorded for this step yet.</li>}
+          {events.map((e) => (
+            <li key={e.seq} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1">
+              <p className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-agent-deep">{typeLabel[e.type] ?? e.type}</span>
+                <span className="font-mono text-slate-400">{new Date(e.createdAt).toLocaleTimeString("en-IN", { hour12: false, timeZone: "Asia/Kolkata" })}</span>
+              </p>
+              {e.type === "agent.thinking" ? (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{String(e.payload.text ?? "")}</p>
+              ) : (
+                <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 font-mono text-[11px] leading-relaxed text-slate-300">{JSON.stringify(e.payload, null, 2)}</pre>
+              )}
+            </li>
+          ))}
+        </ol>
+      </aside>
+    </div>
+  );
+}
+
+/* ---------- Timeline ---------- */
 
 const typeLabel: Record<string, string> = {
   "run.state": "Run state",
@@ -308,7 +494,7 @@ const TIMELINE_PREVIEW = 40;
 function Timeline({ events }: { events: LiveEvent[] }) {
   const [showAll, setShowAll] = useState(false);
   const hidden = showAll ? 0 : Math.max(0, events.length - TIMELINE_PREVIEW);
-  const shown = hidden ? events.slice(-TIMELINE_PREVIEW) : events;
+  const shown = (hidden ? events.slice(-TIMELINE_PREVIEW) : events).slice().reverse();
   return (
     <section aria-label="Timeline" className="rounded-2xl border border-line bg-white shadow-card">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
@@ -316,19 +502,14 @@ function Timeline({ events }: { events: LiveEvent[] }) {
           Live event timeline
           <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">{events.length} events</span>
         </h3>
-        <span className="font-mono text-[11px] text-slate-500">expand a row for the full payload</span>
+        <span className="font-mono text-[11px] text-slate-500">newest first · expand a row for the payload</span>
       </div>
-      {hidden > 0 && (
-        <button type="button" onClick={() => setShowAll(true)} className="w-full border-b border-line bg-slate-50 px-5 py-2 text-left text-xs font-semibold text-agent-deep hover:bg-slate-100">
-          Show all {events.length} events ({hidden} earlier)
-        </button>
-      )}
       {events.length === 0 ? (
         <p className="p-5 text-sm text-slate-500">No events yet.</p>
       ) : (
         <ol className="divide-y divide-line text-sm">
           {shown.map((e) => (
-            <li key={e.seq} className={cn("px-5 py-2", rowTone(e))}>
+            <li key={e.seq} className={cn("px-5 py-2 animate-in fade-in slide-in-from-top-1 duration-300", rowTone(e))}>
               <details>
                 <summary className="flex cursor-pointer list-none items-baseline gap-3 [&::-webkit-details-marker]:hidden">
                   <span className="w-20 shrink-0 font-mono text-[11px] text-slate-500">
@@ -345,6 +526,11 @@ function Timeline({ events }: { events: LiveEvent[] }) {
             </li>
           ))}
         </ol>
+      )}
+      {hidden > 0 && (
+        <button type="button" onClick={() => setShowAll(true)} className="w-full border-t border-line bg-slate-50 px-5 py-2 text-left text-xs font-semibold text-agent-deep hover:bg-slate-100">
+          Show all {events.length} events ({hidden} earlier)
+        </button>
       )}
     </section>
   );
