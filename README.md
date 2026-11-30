@@ -106,6 +106,8 @@ Without this, approved actions go to the in-app Pulse Log and Drafts only. With 
 5. Run `npm run google:auth`, open the link, and allow access. The refresh token is written to `.env` (it isn't printed).
 6. For production, add the same four variables in Vercel.
 
+Everything done in Google Cloud, and how to revoke it after the demo: [docs/google-setup.md](docs/google-setup.md).
+
 ## Deploying
 
 Push to `main`; Vercel builds and deploys. `vercel.json` schedules the weekly run (`30 3 * * 1` UTC = Monday 09:00 IST; on the Hobby plan it fires within that hour). Apply migrations to production with `DATABASE_URL=<production direct URL> npm run db:migrate`, and load the source library with `DATABASE_URL=<production direct URL> npm run db:seed`.
