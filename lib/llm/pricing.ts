@@ -1,9 +1,5 @@
 /** USD per million tokens. Groq models are used on the free tier, so they cost $0 here. */
 const PRICES: Record<string, { input: number; output: number }> = {
-  // Mistral's free Experiment tier.
-  "mistral/mistral-medium-latest": { input: 0, output: 0 },
-  "mistral/mistral-small-latest": { input: 0, output: 0 },
-  "mistral/mistral-large-latest": { input: 0, output: 0 },
   "groq/openai/gpt-oss-120b": { input: 0, output: 0 },
   "groq/openai/gpt-oss-20b": { input: 0, output: 0 },
   "anthropic/claude-opus-5-5": { input: 4, output: 20 },

@@ -12,7 +12,7 @@ export type AgentId =
   | "qa-critic"
   | "publisher";
 
-export type LlmProvider = "mistral" | "groq" | "anthropic";
+export type LlmProvider = "anthropic" | "groq";
 
 /** Mapped per provider: Groq gpt-oss `reasoning_effort`, Claude `effort`. */
 export type Effort = "low" | "medium" | "high";
@@ -48,27 +48,15 @@ const gptOss20: AgentSettings = { ...gptOss120, model: "openai/gpt-oss-20b" };
 
 /**
  * Per-provider pacing. `tpm`: tokens per minute per model (requests are sized to fit, and Groq
- * counts the output cap too). `minIntervalMs`: gap between requests (Mistral free tier: 1 req/s).
+ * counts the output cap too). `minIntervalMs`: gap between requests.
  */
 export const PROVIDER_LIMITS: Record<LlmProvider, { tpm: number; minIntervalMs: number }> = {
-  mistral: { tpm: 500_000, minIntervalMs: 1_100 },
   groq: { tpm: 8_000, minIntervalMs: 0 },
   anthropic: { tpm: 400_000, minIntervalMs: 0 },
 };
 
-/**
- * Default: Mistral's free "Experiment" tier (≈500k tokens/min, 1 request/s), which is far
- * roomier than Groq's 8k tokens/min. Groq and Claude stay available per agent.
- */
-const mistralAgent: AgentSettings = {
-  provider: "mistral",
-  model: "mistral-medium-latest",
-  effort: "medium",
-  maxOutputTokens: 4000,
-  maxIterations: 12,
-};
 /** Kept as alternatives; switch an agent by pointing it at one of these. */
-export const alternatives = { mistralAgent, gptOss120, qwen, gptOss20 };
+export const alternatives = { gptOss120, qwen, gptOss20 };
 
 /**
  * Default: Claude Opus 5.5 through the Anthropic API (its own key and workspace spend limit,

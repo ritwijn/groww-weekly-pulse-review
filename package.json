@@ -23,7 +23,6 @@
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.111",
     "@ai-sdk/groq": "^4.0.88",
-    "@ai-sdk/mistral": "^4.0.91",
     "@base-ui/react": "^1.9.0",
     "@modelcontextprotocol/client": "^2.4.0",
     "@modelcontextprotocol/server": "^2.4.0",
