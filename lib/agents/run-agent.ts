@@ -190,10 +190,13 @@ export async function runAgent<O extends z.ZodType>(
         prepareStep: async ({ messages: current }) => {
           // Groq counts the output cap against tokens-per-minute; trim harder if the request wouldn't fit.
           const limits = PROVIDER_LIMITS[ctx.settings.provider];
+          // Claude binds its thinking blocks to the exact history, so its history must stay
+          // append-only (no trimming); its limits are large enough not to need it anyway.
+          const appendOnly = ctx.settings.provider === "anthropic";
           const budgetForInput = Math.min(limits.tpm, 60_000) - ctx.settings.maxOutputTokens - 300;
-          let keep = appConfig.analysis.keepRecentToolResults;
-          let trimmed = trimOldToolResults(current, keep);
-          while (keep > 0 && estimateTokens(agent.system.text + JSON.stringify(trimmed) + toolSchemaText) > budgetForInput) {
+          let keep = appendOnly ? Number.POSITIVE_INFINITY : appConfig.analysis.keepRecentToolResults;
+          let trimmed = appendOnly ? current : trimOldToolResults(current, keep);
+          while (!appendOnly && keep > 0 && estimateTokens(agent.system.text + JSON.stringify(trimmed) + toolSchemaText) > budgetForInput) {
             trimmed = trimOldToolResults(current, --keep);
           }
           const estimate = estimateTokens(agent.system.text + JSON.stringify(trimmed) + toolSchemaText) + ctx.settings.maxOutputTokens;
