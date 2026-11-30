@@ -41,6 +41,8 @@ function saveToEnv(token: string) {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", redirectUri);
+  // Short link that's easy to open from a terminal; it just redirects to Google's consent page.
+  if (url.pathname === "/" || url.pathname === "/start") return void res.writeHead(302, { location: authUrl }).end();
   if (url.pathname !== "/callback") return void res.writeHead(404).end();
   const done = (msg: string, code = 0) => {
     res.writeHead(200, { "content-type": "text/plain" }).end(msg);
@@ -64,5 +66,5 @@ const server = createServer(async (req, res) => {
 
 server.listen(port, "127.0.0.1", () => {
   console.log("Open this link, sign in with the Google account that owns the Doc, and allow access:\n");
-  console.log(authUrl, "\n");
+  console.log(`  http://127.0.0.1:${port}/start\n`);
 });
