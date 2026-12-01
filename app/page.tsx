@@ -9,6 +9,7 @@ import { RunStatus } from "@/components/run-status";
 import { docDestinations, draftDestinations } from "@/components/saved-to";
 import { DataSummary } from "@/components/data-summary";
 import { ReviewTape } from "@/components/review-tape";
+import { AgentFlowPreview } from "@/components/agent-flow-preview";
 import { StagePreview } from "@/components/stage-preview";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst } from "@/lib/format";
@@ -75,8 +76,12 @@ function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
 
         <div>
           <h2 className="font-heading text-lg font-bold text-ink">How a run works</h2>
-          <p className="mt-1 text-sm text-slate-600">Four steps, and which agents do each one.</p>
-          <div className="mt-5 border-t-2 border-ink">
+          <p className="mt-1 text-sm text-slate-600">The agents in the order they work. Two tracks run in parallel.</p>
+          <div className="mt-6 hidden sm:block">
+            <AgentFlowPreview />
+          </div>
+          {/* On phones the graph would be too cramped, so the four steps are listed instead. */}
+          <div className="mt-5 border-t-2 border-ink sm:hidden">
             <StagePreview />
           </div>
         </div>
