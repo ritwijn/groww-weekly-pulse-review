@@ -151,12 +151,11 @@ export function ApprovalDemo({
             </dl>
             <div
               className={cn(
-                "relative max-h-[340px] flex-1 overflow-hidden whitespace-pre-wrap px-4 py-3 text-[13px] leading-relaxed text-slate-700 transition-opacity duration-700",
-                stage === "pending" ? "opacity-60" : "opacity-100",
+                "max-h-[420px] flex-1 overflow-y-auto overscroll-contain whitespace-pre-wrap px-4 py-3 text-[13px] leading-relaxed text-slate-700 transition-opacity duration-700",
+                stage === "pending" ? "opacity-80" : "opacity-100",
               )}
             >
               {email.body.replaceAll("**", "").replace(/^#{1,6} /gm, "").replace(/^_(.*)_$/gm, "$1")}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white" aria-hidden />
             </div>
           </div>
         )}
