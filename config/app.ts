@@ -103,10 +103,10 @@ export const appConfig = {
      */
     minWordsForThemes: 4,
     /**
-     * Classify at most this many analyzable reviews per run (stratified sample beyond it).
-     * ~$0.03 per batch of 50 on Opus 5.5; all ~3,400 analyzable reviews would roughly double run cost.
+     * Every analyzable review is classified (~3,400 in a 12-week window, ~$3–3.50 per run on
+     * Opus 5.5). This is only a safety cap: above it, a stratified sample is classified instead.
      */
-    maxReviewsToClassify: 1500,
+    maxReviewsToClassify: 6000,
     otherBucketMaxShare: 0.15,
     /** Review text is shortened to this many characters in agent tool results (full text is kept for quotes). */
     snippetChars: 160,

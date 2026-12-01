@@ -153,7 +153,7 @@ Concurrency: a partial unique index allows only one run in a non-terminal state 
 | Quote Curator, Publisher | `anthropic` / `claude-opus-5-5` | Effort `medium` |
 | Review classification batches | `anthropic` / `claude-opus-5-5` | Effort `low`; batches of 50; strict structured output |
 
-Measured on a full run (1,500-review sample of ~11,000): about 7 minutes of agent time, ~270k tokens, ~$1.90.
+Measured on a full run with a 1,500-review sample: about 7 minutes of agent time, ~270k tokens, ~$1.90. Classifying every review with 4+ words (~3,400) is expected to take ~10 minutes and cost ~$3–3.50.
 
 Why not Groq: on Groq's free tier (8k tokens/min) a run took about 45 minutes and needed checkpoint/resume around rate-limit waits. The checkpointing stays (it also covers Anthropic 429s), and Groq remains selectable per agent.
 
@@ -197,7 +197,7 @@ Serverless bundles can't carry an embedding model, so themes are built in two pa
 1. **Define:** the Analyst samples ~150–200 reviews (stratified by rating and week), searches for patterns, and drafts ≤ 5 themes with inclusion rules.
 2. **Classify:** `classify_reviews` sends batches to the classification model (Claude Opus 5.5, low effort) with the theme definitions and gets back `{review_id, theme_id}` pairs as strict JSON-schema output. Code aggregates count, share, average rating, negative share and recency. If "Other" is over 15% or two themes overlap heavily, the Analyst revises the definitions and reclassifies (at most once).
 3. **Short-review filter:** reviews under `minWordsForThemes` (4) words are kept in the run's review set and in the totals, but are not classified or quoted; about 68% of Groww reviews are 1–3 words of praise. The run records `reviewCount`, `analyzedCount`, `excludedCount` and the excluded reviews' average rating, and the UI shows "N analyzed · M short excluded".
-4. **Volume cap:** to keep cost predictable, at most `maxReviewsToClassify` (default 1,500) reviews are classified per run. If the window holds more, a stratified sample (by week and rating) is classified and the UI labels the shares as **estimates from a sample of N**. Counts are still computed in code.
+4. **Volume cap:** all analyzable reviews are classified; as a safety cap, at most `maxReviewsToClassify` (6,000) are classified per run. If the window holds more, a stratified sample (by week and rating) is classified and the UI labels the shares as **estimates from a sample of N**. Counts are still computed in code.
 
 Ranking (code): `score = share × (1 + neg_share) × recency_weight`, top 3 `[RI-2]`.
 
@@ -319,7 +319,7 @@ Applicable OWASP ASVS 5.0 areas (per `code-quality.md`): authentication (passcod
 | Hobby is for personal, non-commercial use | Fits an educational project shared for review |
 | Workflow DevKit limits on Hobby (verify) | If its step or run quotas don't fit, use the DB step-machine fallback (ADR-5) |
 | Ephemeral filesystem | All state in Postgres; downloads generated on request |
-| Anthropic rate limits (the workspace's tier; Opus 5.5 limits are far above one run's needs) | A token-aware rate limiter reads the `anthropic-ratelimit-*` headers, paces calls and honours `retry-after`. Waits longer than a few seconds happen *between* workflow steps using the workflow's `sleep()`, so no function time is burned waiting; agents resume from checkpoints. Classification is capped at 1,500 reviews per run (§5.3). A full run takes about 7 minutes. Manual runs capped at 2 per day. |
+| Anthropic rate limits (the workspace's tier; Opus 5.5 limits are far above one run's needs) | A token-aware rate limiter reads the `anthropic-ratelimit-*` headers, paces calls and honours `retry-after`. Waits longer than a few seconds happen *between* workflow steps using the workflow's `sleep()`, so no function time is burned waiting; agents resume from checkpoints. All reviews with 4+ words are classified (safety cap 6,000, §5.3). A full run takes about 10 minutes. Manual runs capped at 2 per day. |
 | LLM cost | About $1.90 per run on Claude Opus 5.5. Tokens and cost are tracked per agent and shown per run; a per-run token budget is enforced. Only admins can start runs (max 2 manual per day); visitors' Run now plays back the latest run at no cost. |
 
 ## 12. Configuration
@@ -327,7 +327,7 @@ Applicable OWASP ASVS 5.0 areas (per `code-quality.md`): authentication (passcod
 | Where | Keys |
 |---|---|
 | Vercel env (secret) | `ANTHROPIC_API_KEY` (required), `GROQ_API_KEY` (optional), `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` / `GOOGLE_REFRESH_TOKEN` / `GOOGLE_DOC_ID` (optional, all four for Google targets), `DATABASE_URL`, `ADMIN_PASSCODE_HASH`, `SESSION_SECRET`, `CRON_SECRET`, `MCP_INTERNAL_TOKEN` |
-| `config/app.ts` (committed) | Play Store app ID and App Store app ID, sources enabled, window weeks (12), min fee mentions N (5), max reviews to classify (1,500), fee keyword families, domain allow-list, tone blocklist, per-agent provider / model / effort / max iterations, classification provider / model, run token budget, manual run daily cap (2), email placeholder recipients, schedule label |
+| `config/app.ts` (committed) | Play Store app ID and App Store app ID, sources enabled, window weeks (12), min fee mentions N (5), min words for themes (4), max reviews to classify (6,000 safety cap), fee keyword families, domain allow-list, tone blocklist, per-agent provider / model / effort / max iterations, classification provider / model, run token budget, manual run daily cap (2), email placeholder recipients, schedule label |
 | `prompts/*.md` (committed) | One versioned system prompt per agent |
 
 ## 13. Repository Layout
