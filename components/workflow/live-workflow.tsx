@@ -29,6 +29,8 @@ import {
   PLAYBACK_STEP_EVENT,
   RUN_BUSY_EVENT,
   RUN_IDLE_EVENT,
+  recallPlay,
+  rememberPlay,
 } from "@/components/playback-events";
 import {
   AGENT_LABEL,
@@ -66,6 +68,7 @@ export function LiveWorkflow({
   approveHref,
   autoplay,
   collector,
+  playKey,
 }: {
   runId: string;
   initialEvents: LiveEvent[];
@@ -74,6 +77,8 @@ export function LiveWorkflow({
   autoplay?: boolean;
   /** Window and collection numbers for the Collector card (absent while a run is still collecting). */
   collector?: CollectorSummary;
+  /** Identifies this visitor run in the tab's memory, so a refresh resumes instead of restarting. */
+  playKey?: string;
 }) {
   const [events, setEvents] = useState<LiveEvent[]>(initialEvents);
   const [active, setActive] = useState(initialActive);
@@ -123,10 +128,32 @@ export function LiveWorkflow({
     if (atGate) window.dispatchEvent(new Event(APPROVAL_GATE_EVENT));
   }, [atGate]);
   useEffect(() => {
-    const onContinue = () => setGatePassed(true);
+    const onContinue = () => {
+      setGatePassed(true);
+      rememberPlay(playKey, "approved", "1");
+    };
     window.addEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
     return () => window.removeEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
+  }, [playKey]);
+
+  // After a refresh, pick the visitor's run up where it was. A finished run shows as finished.
+  // Read after mount (sessionStorage is browser-only), in a callback so the page's listeners are attached.
+  useEffect(() => {
+    if (!autoplay || !playKey) return;
+    const t = setTimeout(() => {
+      const pos = Number(recallPlay(playKey, "pos") ?? 0);
+      if (recallPlay(playKey, "approved") === "1") {
+        setGatePassed(true);
+        window.dispatchEvent(new Event(APPROVAL_GATE_EVENT)); // shows the approval step, already saved
+      }
+      if (pos > 0) setReplayAt(Math.min(pos, initialEvents.length));
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restore once, on mount
   }, []);
+  useEffect(() => {
+    if (autoplay && replayAt !== null && replayAt > 0) rememberPlay(playKey, "pos", String(replayAt));
+  }, [autoplay, playKey, replayAt]);
 
   const isPlaying = playing && replayAt !== null && replayAt < events.length && !atGate;
   useEffect(() => {

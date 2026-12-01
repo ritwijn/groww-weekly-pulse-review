@@ -104,6 +104,7 @@ async function RunDetail({
         initialActive={false}
         autoplay
         collector={collector}
+        playKey={`${id}:${play}`}
       />
     );
     const docArgs = AppendToDocArgs.safeParse(proposals.doc?.payload);
@@ -118,6 +119,7 @@ async function RunDetail({
             : null
         }
         docUrl={links.docUrl}
+        playKey={`${id}:${play}`}
       />
     ) : undefined;
     const results =

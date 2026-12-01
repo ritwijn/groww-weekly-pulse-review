@@ -3,7 +3,7 @@
 import { Check, FileText, Gavel, Loader2, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { APPROVAL_CONTINUE_EVENT } from "./playback-events";
+import { APPROVAL_CONTINUE_EVENT, recallPlay } from "./playback-events";
 
 type Stage = "pending" | "writing" | "saved";
 
@@ -17,16 +17,27 @@ export function ApprovalDemo({
   docText,
   email,
   docUrl,
+  playKey,
 }: {
   docText: string;
   email: { to: string[]; subject: string; body: string } | null;
   docUrl?: string | null;
+  /** The visitor run this belongs to; if it was already approved in this tab, show it as saved. */
+  playKey?: string;
 }) {
   const [stage, setStage] = useState<Stage>("pending");
   const [shown, setShown] = useState(0);
   const lines = docText.replaceAll("**", "").split("\n");
 
-  // Pressing play in the player also counts as approving.
+  // Read after mount (sessionStorage is browser-only), in a callback so it doesn't block the first render.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (recallPlay(playKey, "approved") === "1") setStage("saved");
+    }, 0);
+    return () => clearTimeout(t);
+  }, [playKey]);
+
+  // Approving continues the run.
   useEffect(() => {
     const onContinue = () => setStage("saved");
     window.addEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
@@ -47,16 +58,28 @@ export function ApprovalDemo({
   const visibleLines = stage === "pending" ? lines : stage === "saved" ? lines : lines.slice(0, shown);
 
   return (
-    <section aria-label="Approval" className="rounded-md border border-amber-200 bg-amber-50/40 p-6 shadow-card">
+    <section
+      aria-label="Approval"
+      className="rounded-md border border-amber-200 bg-amber-50/40 p-6 shadow-card"
+    >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className={cn("grid size-10 place-items-center rounded-md bg-gate text-amber-950", stage === "pending" && "gate-waiting")}>
+          <span
+            className={cn(
+              "grid size-10 place-items-center rounded-md bg-gate text-amber-950",
+              stage === "pending" && "gate-waiting",
+            )}
+          >
             <Gavel className="size-5" aria-hidden />
           </span>
           <div>
             <h2 className="font-heading text-lg font-semibold text-ink">Approval</h2>
             <p className="text-sm text-slate-600">
-              {stage === "pending" ? "Approve to add this week’s entry to the Google Doc and save the email draft." : stage === "writing" ? "Writing…" : "Saved."}
+              {stage === "pending"
+                ? "Approve to add this week’s entry to the Google Doc and save the email draft."
+                : stage === "writing"
+                  ? "Writing…"
+                  : "Saved."}
             </p>
           </div>
         </div>
@@ -107,16 +130,29 @@ export function ApprovalDemo({
                 )}
               >
                 {visibleLines.map((line, i) => (
-                  <p key={i} className={cn(line.startsWith("Week of") && "text-base font-bold text-ink", stage === "writing" && "animate-in fade-in duration-200")}>
+                  <p
+                    key={i}
+                    className={cn(
+                      line.startsWith("Week of") && "text-base font-bold text-ink",
+                      stage === "writing" && "animate-in fade-in duration-200",
+                    )}
+                  >
                     {line || " "}
                   </p>
                 ))}
-                {stage === "writing" && <span className="inline-block h-4 w-0.5 animate-pulse bg-ink align-middle" aria-hidden />}
+                {stage === "writing" && (
+                  <span className="inline-block h-4 w-0.5 animate-pulse bg-ink align-middle" aria-hidden />
+                )}
               </div>
             </div>
           </div>
           {stage === "saved" && docUrl && (
-            <a href={docUrl} target="_blank" rel="noreferrer" className="block border-t border-line px-4 py-2.5 text-sm font-semibold text-agent-deep hover:bg-slate-50">
+            <a
+              href={docUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="block border-t border-line px-4 py-2.5 text-sm font-semibold text-agent-deep hover:bg-slate-50"
+            >
               Open the Google Doc ↗
             </a>
           )}
@@ -149,7 +185,10 @@ export function ApprovalDemo({
                 stage === "pending" ? "opacity-80" : "opacity-100",
               )}
             >
-              {email.body.replaceAll("**", "").replace(/^#{1,6} /gm, "").replace(/^_(.*)_$/gm, "$1")}
+              {email.body
+                .replaceAll("**", "")
+                .replace(/^#{1,6} /gm, "")
+                .replace(/^_(.*)_$/gm, "$1")}
             </div>
           </div>
         )}
@@ -158,7 +197,17 @@ export function ApprovalDemo({
   );
 }
 
-function StatusChip({ stage, pending, done, dark }: { stage: Stage; pending: string; done: string; dark?: boolean }) {
+function StatusChip({
+  stage,
+  pending,
+  done,
+  dark,
+}: {
+  stage: Stage;
+  pending: string;
+  done: string;
+  dark?: boolean;
+}) {
   if (stage === "saved")
     return (
       <span className="pop-in inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
