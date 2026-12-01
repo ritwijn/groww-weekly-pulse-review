@@ -42,6 +42,7 @@ import {
   replayDelays,
   type CollectorSummary,
 } from "./graph-model";
+import { describeEvent, EventBody, modelName } from "./event-describe";
 import { AgentGraph, AgentGraphList, type AgentGraphNode, type GraphStatus } from "./agent-graph";
 
 const POLL_MS = 1500;
@@ -594,9 +595,19 @@ function NodeDrawer({
               >
                 {statusPill[s.status].text}
               </span>
-              {model && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">{model}</span>}
-              {s.tokens ? <span className="font-mono">{s.tokens.toLocaleString("en-IN")} tokens</span> : null}
-              {s.durationMs ? <span className="font-mono">{Math.round(s.durationMs / 1000)} s</span> : null}
+              {model && (
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">{modelName(model)}</span>
+              )}
+              {s.tokens || s.durationMs ? (
+                <span>
+                  {[
+                    s.tokens ? `${s.tokens.toLocaleString("en-IN")} tokens` : "",
+                    s.durationMs ? `${Math.round(s.durationMs / 1000)} s` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+              ) : null}
             </p>
           </div>
           <button
@@ -621,7 +632,7 @@ function NodeDrawer({
                 className="rounded-md bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1"
               >
                 <p className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-semibold text-agent-deep">{typeLabel[e.type] ?? e.type}</span>
+                  <span className="font-semibold text-agent-deep">{describeEvent(e).title}</span>
                   <span className="font-mono text-slate-400">
                     {new Date(e.createdAt).toLocaleTimeString("en-IN", {
                       hour12: false,
@@ -629,15 +640,7 @@ function NodeDrawer({
                     })}
                   </span>
                 </p>
-                {e.type === "agent.thinking" ? (
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                    {String(e.payload.text ?? "")}
-                  </p>
-                ) : (
-                  <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 text-xs leading-relaxed text-slate-300">
-                    {JSON.stringify(e.payload, null, 2)}
-                  </pre>
-                )}
+                <EventBody e={e} />
               </li>
             ))}
           </ol>
