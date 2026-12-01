@@ -3,7 +3,10 @@ import { appConfig } from "@/config/app";
 import { windowStart } from "@/lib/collect/collect";
 import type { Db } from "@/lib/db/client";
 import { artifacts, reviews, runReviews } from "@/lib/db/schema";
+import { isAnalyzable, reviewValue } from "./review-filter";
 import { stratifiedSample } from "./stats";
+
+export { isAnalyzable };
 
 const INSERT_BATCH = 1000;
 
@@ -21,8 +24,10 @@ export interface RunReviewSet {
   reviewCount: number;
   /** Reviews long enough to analyze (at least `minWords` words). */
   analyzedCount: number;
-  /** Short reviews left out of themes and quotes, and their average rating. */
+  /** Reviews left out of themes and quotes (short + generic praise), and their average rating. */
   excludedCount: number;
+  excludedShortCount: number;
+  excludedGenericCount: number;
   excludedAvgRating: number | null;
   minWords: number;
   /** Reviews actually classified: all analyzable ones, or a stratified sample above the cap. */
@@ -30,15 +35,22 @@ export interface RunReviewSet {
   sampled: boolean;
 }
 
-/** Words in a review, counted on whitespace (emoji and punctuation-only tokens count too). */
-export const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
-export const isAnalyzable = (text: string, minWords: number = appConfig.analysis.minWordsForThemes) => wordCount(text) >= minWords;
-
 function summarize(all: { text: string; rating: number }[], sampleSize: number, minWords: number) {
-  const short = all.filter((r) => !isAnalyzable(r.text, minWords));
-  const analyzedCount = all.length - short.length;
-  const avg = short.length ? Math.round((short.reduce((t, r) => t + r.rating, 0) / short.length) * 10) / 10 : null;
-  return { reviewCount: all.length, analyzedCount, excludedCount: short.length, excludedAvgRating: avg, minWords, sampleSize, sampled: sampleSize < analyzedCount };
+  const value = all.map((r) => reviewValue(r.text, minWords));
+  const excluded = all.filter((_, i) => value[i] !== "analyze");
+  const analyzedCount = all.length - excluded.length;
+  const avg = excluded.length ? Math.round((excluded.reduce((t, r) => t + r.rating, 0) / excluded.length) * 10) / 10 : null;
+  return {
+    reviewCount: all.length,
+    analyzedCount,
+    excludedCount: excluded.length,
+    excludedShortCount: value.filter((v) => v === "short").length,
+    excludedGenericCount: value.filter((v) => v === "generic").length,
+    excludedAvgRating: avg,
+    minWords,
+    sampleSize,
+    sampled: sampleSize < analyzedCount,
+  };
 }
 
 /**

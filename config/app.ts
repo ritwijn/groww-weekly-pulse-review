@@ -98,12 +98,12 @@ export const appConfig = {
     /** Small batches keep each classification request well under free-tier tokens-per-minute limits. */
     classifyBatchSize: 50,
     /**
-     * Reviews shorter than this ("good", "nice app") carry a rating but no theme, so they are
-     * counted but not themed or quoted. About 68% of Groww reviews are 1–3 words.
+     * Minimum real words for a review to be analyzed (see lib/analysis/review-filter.ts, which also
+     * drops repetitive and generic-praise reviews). Excluded reviews still count toward totals.
      */
     minWordsForThemes: 4,
     /**
-     * Every analyzable review is classified (~3,400 in a 12-week window, ~$3–3.50 per run on
+     * Every analyzable review is classified (~2,900 in a 12-week window, ~$3 per run on
      * Opus 5.5). This is only a safety cap: above it, a stratified sample is classified instead.
      */
     maxReviewsToClassify: 6000,

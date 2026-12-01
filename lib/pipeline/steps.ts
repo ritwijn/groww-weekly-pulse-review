@@ -228,6 +228,8 @@ export async function stepAssembleInsights(s: RunServices, now: Date): Promise<I
     review_count: set.reviewCount,
     analyzed_count: set.analyzedCount,
     excluded_count: set.excludedCount,
+    excluded_short_count: set.excludedShortCount,
+    excluded_generic_count: set.excludedGenericCount,
     excluded_avg_rating: set.excludedAvgRating,
     min_words: set.minWords,
     sample_size: set.sampleSize,

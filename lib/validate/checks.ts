@@ -80,7 +80,9 @@ export function inventedNumbers(markdown: string, insights: Insights): string[] 
   const add = (n: number | string) => allowed.add(String(n));
   for (const t of insights.themes) [t.count, t.sharePct, t.avgRating, t.negSharePct, t.recentSharePct].forEach(add);
   [insights.review_count, insights.sample_size, insights.fee_issue.mention_count, insights.window.weeks].forEach(add);
-  [insights.analyzed_count, insights.excluded_count, insights.excluded_avg_rating, insights.min_words].forEach((n) => n != null && add(n));
+  [insights.analyzed_count, insights.excluded_count, insights.excluded_short_count, insights.excluded_generic_count, insights.excluded_avg_rating, insights.min_words].forEach(
+    (n) => n != null && add(n),
+  );
   for (let i = 1; i <= 5; i++) add(i); // list numbering, "3 themes", ratings
   const text = markdown.replace(/^#.*$/m, ""); // header holds the date
   const quotes = insights.quotes.map((q) => q.text).join(" ");

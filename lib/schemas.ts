@@ -86,6 +86,8 @@ export interface Insights {
   /** Reviews with at least `min_words` words (the ones themes and quotes come from). Older runs lack these. */
   analyzed_count?: number;
   excluded_count?: number;
+  excluded_short_count?: number;
+  excluded_generic_count?: number;
   excluded_avg_rating?: number | null;
   min_words?: number;
   /** Reviews classified: all analyzable ones, or a stratified sample of them. */

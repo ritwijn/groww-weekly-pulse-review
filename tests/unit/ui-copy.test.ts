@@ -154,22 +154,38 @@ describe("saved destinations", async () => {
   });
 });
 
-describe("short-review filter", async () => {
-  const { wordCount, isAnalyzable } = await import("@/lib/analysis/run-data");
+describe("review filter", async () => {
+  const { reviewValue } = await import("@/lib/analysis/review-filter");
   const { reviewCounts } = await import("@/lib/ui/review-counts");
-  it("analyzes reviews with 4+ words and leaves short ones out", () => {
-    expect(wordCount("  good  ")).toBe(1);
-    expect(wordCount("good app 👍")).toBe(3);
-    expect(isAnalyzable("very good app 👍")).toBe(true);
-    expect(isAnalyzable("nice app")).toBe(false);
-    expect(isAnalyzable("")).toBe(false);
+  it("drops short, emoji-padded and repetitive reviews", () => {
+    for (const t of ["good", "nice app", "very useful app 👍", "easy to handle 😊", "bad bad bad bad bad", "super super super super super", ""]) {
+      expect(reviewValue(t)).toBe("short");
+    }
   });
-  it("says how many were analyzed and how many were excluded", () => {
-    const c = reviewCounts({ review_count: 10764, analyzed_count: 1782, excluded_count: 8982, excluded_avg_rating: 4.6, min_words: 4, sample_size: 1782, sampled: false });
-    expect(c.short).toBe("1,782 analyzed · 8,982 short excluded");
-    expect(c.long).toContain("Analyzed 1,782 reviews with 4+ words.");
-    expect(c.long).toContain("8,982 shorter reviews");
-    expect(c.long).toContain("avg 4.6★");
+  it("drops generic praise with nothing specific, including Hinglish", () => {
+    for (const t of ["Best Platform for Trading", "Good User Interface, Easy to use.", "a good app for beginners 👌", "This app is very good and very useful", "bahut accha app hai ye"]) {
+      expect(reviewValue(t)).toBe("generic");
+    }
+  });
+  it("keeps reviews that say something specific", () => {
+    for (const t of [
+      "brokerage charges are too high per order",
+      "app freezes during market hours and orders fail",
+      "very good app but charts lag a lot",
+      "ye loog charges bhout lete hai per order",
+    ]) {
+      expect(reviewValue(t)).toBe("analyze");
+    }
+  });
+  it("says how many were analyzed and why the rest were excluded", () => {
+    const c = reviewCounts({
+      review_count: 10763, analyzed_count: 2915, excluded_count: 7848, excluded_short_count: 7402, excluded_generic_count: 446,
+      excluded_avg_rating: 4.7, min_words: 4, sample_size: 2915, sampled: false,
+    });
+    expect(c.short).toBe("2,915 analyzed · 7,848 excluded");
+    expect(c.long).toContain("Analyzed 2,915 of 10,763 reviews in the window.");
+    expect(c.long).toContain("7,402 too short");
+    expect(c.long).toContain("446 generic praise");
     expect(reviewCounts({ review_count: 10918, sample_size: 1500, sampled: true }).short).toBe("1,500 sampled");
   });
 });

@@ -136,7 +136,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
           hint={
             reviewSet
               ? reviewSet.analyzedCount != null
-                ? `${formatNumber(reviewSet.sampleSize)} analyzed · ${formatNumber(reviewSet.excludedCount ?? 0)} short excluded`
+                ? `${formatNumber(reviewSet.sampleSize)} analyzed · ${formatNumber(reviewSet.excludedCount ?? 0)} excluded`
                 : `${formatNumber(reviewSet.sampleSize)} classified${reviewSet.sampled ? " (sample)" : ""}`
               : undefined
           }

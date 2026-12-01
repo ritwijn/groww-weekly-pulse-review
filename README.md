@@ -61,7 +61,7 @@ The Explainer Writer may also fetch pages from the official-domain allow-list (`
 
 ## Tech
 
-Next.js 16 (App Router) · TypeScript · Tailwind + shadcn/ui · Neon Postgres + Drizzle · Vercel Workflow (durable steps + approval hooks) · Vercel AI SDK with **Claude Opus 5.5** (`claude-opus-5-5`, adaptive thinking; Groq selectable per agent) · MCP TypeScript SDK v2. A full run takes about 10 minutes and costs about $3–3.50 (every review with 4+ words is classified).
+Next.js 16 (App Router) · TypeScript · Tailwind + shadcn/ui · Neon Postgres + Drizzle · Vercel Workflow (durable steps + approval hooks) · Vercel AI SDK with **Claude Opus 5.5** (`claude-opus-5-5`, adaptive thinking; Groq selectable per agent) · MCP TypeScript SDK v2. A full run takes about 10 minutes and costs about $3–3.50 (every review with real content is classified; one-word and generic-praise reviews are counted but not analyzed).
 
 Design docs: [PRD](docs/PRD.md) · [Architecture](docs/architecture.md) · [Implementation plan](docs/implementation.md) · [Code quality](docs/code-quality.md)
 
