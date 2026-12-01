@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, ClipboardList, Download, FileText, Mail, PenLine, Quote, Search, Shapes, ShieldCheck, Stamp, Tags, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -8,25 +8,27 @@ type Kind = "tool" | "agent" | "gate" | "out";
 interface FlowNode {
   id: string;
   label: string;
+  role: string;
   kind: Kind;
+  icon: LucideIcon;
   x: number; // centre, in viewBox units (0–100)
   y: number;
 }
 
 /** The real pipeline, laid out as it runs: two tracks in parallel, a QA check, then your approval. */
 const NODES: FlowNode[] = [
-  { id: "collector", label: "Collector", kind: "tool", x: 50, y: 5 },
-  { id: "theme", label: "Theme Analyst", kind: "agent", x: 26, y: 18 },
-  { id: "fee", label: "Fee Investigator", kind: "agent", x: 74, y: 18 },
-  { id: "classifier", label: "Classifier", kind: "tool", x: 26, y: 29 },
-  { id: "quote", label: "Quote Curator", kind: "agent", x: 26, y: 40 },
-  { id: "pulse", label: "Pulse Writer", kind: "agent", x: 26, y: 53 },
-  { id: "explainer", label: "Explainer Writer", kind: "agent", x: 74, y: 53 },
-  { id: "qa", label: "QA Critic", kind: "agent", x: 50, y: 65 },
-  { id: "publisher", label: "Publisher", kind: "agent", x: 50, y: 76 },
-  { id: "gate", label: "Your approval", kind: "gate", x: 50, y: 87 },
-  { id: "doc", label: "Google Doc", kind: "out", x: 26, y: 99 },
-  { id: "email", label: "Gmail draft", kind: "out", x: 74, y: 99 },
+  { id: "collector", label: "Collector", role: "fetches new reviews", kind: "tool", icon: Download, x: 50, y: 5 },
+  { id: "theme", label: "Theme Analyst", role: "defines the themes", kind: "agent", icon: Shapes, x: 26, y: 18.5 },
+  { id: "fee", label: "Fee Investigator", role: "finds the misread fee", kind: "agent", icon: Search, x: 74, y: 18.5 },
+  { id: "classifier", label: "Classifier", role: "sorts every review", kind: "tool", icon: Tags, x: 26, y: 31 },
+  { id: "quote", label: "Quote Curator", role: "picks real quotes", kind: "agent", icon: Quote, x: 26, y: 43.5 },
+  { id: "pulse", label: "Pulse Writer", role: "writes the pulse", kind: "agent", icon: PenLine, x: 26, y: 57 },
+  { id: "explainer", label: "Explainer Writer", role: "writes the explainer", kind: "agent", icon: FileText, x: 74, y: 57 },
+  { id: "qa", label: "QA Critic", role: "checks both drafts", kind: "agent", icon: ShieldCheck, x: 50, y: 70.5 },
+  { id: "publisher", label: "Publisher", role: "prepares two actions", kind: "agent", icon: ClipboardList, x: 50, y: 83 },
+  { id: "gate", label: "Your approval", role: "nothing saves without it", kind: "gate", icon: Stamp, x: 50, y: 95.5 },
+  { id: "doc", label: "Google Doc", role: "weekly entry", kind: "out", icon: FileText, x: 26, y: 109 },
+  { id: "email", label: "Gmail draft", role: "never sent", kind: "out", icon: Mail, x: 74, y: 109 },
 ];
 const EDGES: [string, string][] = [
   ["collector", "theme"],
@@ -54,12 +56,27 @@ const STEPS: { active: string[]; caption: string }[] = [
   { active: ["doc", "email"], caption: "Saving to the Google Doc and Gmail drafts" },
   { active: [], caption: "Done. The next run is on Monday." },
 ];
-const STEP_MS = 1500;
-const HOLD_MS = 2400;
-const NODE_H = 6; // in viewBox units, used to start and end lines at the node edges
-const VIEW_H = 106;
+const STEP_MS = 1700;
+const HOLD_MS = 2600;
+const NODE_H = 7; // viewBox units: lines start and end at the node edges
+const VIEW_H = 115;
+
+const TONE: Record<Kind, { tile: string; ring: string; glow: string; line: string }> = {
+  agent: { tile: "bg-agent/10 text-agent", ring: "border-agent", glow: "shadow-[0_0_0_4px_rgba(68,51,200,0.12),0_8px_20px_-8px_rgba(68,51,200,0.45)]", line: "#4433c8" },
+  tool: { tile: "bg-emerald-deep/10 text-emerald-deep", ring: "border-emerald-deep", glow: "shadow-[0_0_0_4px_rgba(0,138,102,0.12),0_8px_20px_-8px_rgba(0,138,102,0.45)]", line: "#008a66" },
+  gate: { tile: "bg-gate/15 text-gate-deep", ring: "border-gate", glow: "shadow-[0_0_0_4px_rgba(245,158,11,0.18),0_8px_20px_-8px_rgba(217,119,6,0.5)]", line: "#d97706" },
+  out: { tile: "bg-ink/[0.07] text-ink", ring: "border-ink", glow: "shadow-[0_0_0_4px_rgba(22,33,61,0.1),0_8px_20px_-8px_rgba(22,33,61,0.4)]", line: "#16213d" },
+};
 
 const byId = new Map(NODES.map((n) => [n.id, n]));
+const pathFor = (from: string, to: string) => {
+  const a = byId.get(from)!;
+  const b = byId.get(to)!;
+  const y1 = a.y + NODE_H / 2;
+  const y2 = b.y - NODE_H / 2;
+  const mid = (y1 + y2) / 2;
+  return `M ${a.x} ${y1} C ${a.x} ${mid}, ${b.x} ${mid}, ${b.x} ${y2}`;
+};
 
 /** A looping preview of a run on the agent graph. Static (all done) for reduced motion. */
 export function AgentFlowPreview() {
@@ -89,70 +106,113 @@ export function AgentFlowPreview() {
   return (
     <figure className="m-0">
       <div className="relative w-full" style={{ aspectRatio: `100 / ${VIEW_H}` }}>
-        <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 100 ${VIEW_H}`} preserveAspectRatio="none" aria-hidden>
+        <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox={`0 0 100 ${VIEW_H}`} aria-hidden>
+          <defs>
+            <filter id="packet-glow" x="-200%" y="-200%" width="500%" height="500%">
+              <feGaussianBlur stdDeviation="0.9" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
           {EDGES.map(([from, to]) => {
-            const a = byId.get(from)!;
-            const b = byId.get(to)!;
-            const y1 = a.y + NODE_H / 2;
-            const y2 = b.y - NODE_H / 2;
-            const mid = (y1 + y2) / 2;
+            const d = pathFor(from, to);
             const into = stateOf(to);
-            const color = into === "active" ? (b.kind === "gate" ? "#d97706" : "#4433c8") : into === "done" ? "#008a66" : "#c3ccc0";
+            const target = byId.get(to)!;
+            const color = into === "active" ? TONE[target.kind].line : into === "done" ? "#008a66" : "#cfd8cc";
             return (
-              <path
-                key={`${from}-${to}`}
-                d={`M ${a.x} ${y1} C ${a.x} ${mid}, ${b.x} ${mid}, ${b.x} ${y2}`}
-                fill="none"
-                stroke={color}
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-                className={cn("transition-[stroke] duration-500", into === "active" ? "connector-flow" : into === "idle" ? "[stroke-dasharray:4_4]" : "")}
-              />
+              <g key={`${from}-${to}`}>
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth={into === "idle" ? 1.5 : 2}
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                  className="transition-[stroke] duration-500"
+                />
+                {/* A packet travels along the line into a working agent. */}
+                {animate && into === "active" && (
+                  <circle r="1.1" fill={color} filter="url(#packet-glow)">
+                    <animateMotion dur="1.1s" repeatCount="indefinite" path={d} keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.55 1" />
+                  </circle>
+                )}
+              </g>
             );
           })}
         </svg>
+
         {NODES.map((n) => {
           const st = stateOf(n.id);
+          const tone = TONE[n.kind];
+          const Icon = n.icon;
           return (
             <div
               key={n.id}
               className={cn(
-                "absolute flex min-w-[9.5rem] -translate-x-1/2 -translate-y-1/2 items-center justify-between gap-2 rounded border bg-white px-2.5 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-all duration-500",
-                st === "idle" && "border-dashed border-slate-300 text-slate-500",
-                st === "active" && (n.kind === "gate" ? "gate-waiting border-gate text-ink" : "node-running border-agent text-ink"),
-                st === "done" && "border-emerald-deep/50 text-ink",
+                "absolute flex w-[11.5rem] -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 overflow-hidden rounded-lg border bg-white py-1.5 pr-2.5 pl-1.5 transition-all duration-500",
+                st === "idle" && "border-line opacity-70",
+                st === "active" && cn(tone.ring, tone.glow, "scale-[1.04]"),
+                st === "done" && "border-emerald-deep/40 shadow-[0_1px_0_rgba(22,33,61,0.05)]",
               )}
               style={{ left: `${n.x}%`, top: `${(n.y / VIEW_H) * 100}%` }}
             >
-              <span className="flex items-center gap-2">
-                <span
-                  aria-hidden
-                  className={cn(
-                    "size-2 shrink-0",
-                    n.kind === "agent" ? "bg-agent" : n.kind === "gate" ? "bg-gate" : n.kind === "out" ? "bg-ink" : "bg-emerald-deep",
-                    st === "idle" && "opacity-40",
-                  )}
-                />
-                {n.label}
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-500", st === "idle" ? "bg-slate-100 text-slate-400" : tone.tile)}>
+                <Icon className="size-4" aria-hidden />
               </span>
-              {st === "done" && <Check className="pop-in size-3.5 text-emerald-deep" aria-hidden />}
+              <span className="min-w-0 flex-1">
+                <span className={cn("block truncate text-[13px] font-semibold leading-tight", st === "idle" ? "text-slate-600" : "text-ink")}>{n.label}</span>
+                <span className="block truncate text-[11px] leading-tight text-slate-500">{n.role}</span>
+              </span>
+              <span className="grid size-5 shrink-0 place-items-center">
+                {st === "active" && (
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent",
+                      n.kind === "gate" ? "text-gate-deep" : n.kind === "tool" ? "text-emerald-deep" : "text-agent",
+                    )}
+                  />
+                )}
+                {st === "done" && (
+                  <span className="pop-in grid size-4 place-items-center rounded-full bg-emerald-deep text-white">
+                    <Check className="size-2.5" strokeWidth={3} aria-hidden />
+                  </span>
+                )}
+              </span>
+              {st === "active" && <span aria-hidden className="node-shimmer absolute inset-x-0 bottom-0 h-0.5" style={{ ["--shimmer" as string]: tone.line }} />}
             </div>
           );
         })}
       </div>
-      <figcaption className="mt-4 flex items-center gap-2 text-sm text-slate-700" aria-live="polite">
-        <span aria-hidden className={cn("size-2 shrink-0", STEPS[current].active.includes("gate") ? "bg-gate" : current === STEPS.length - 1 ? "bg-emerald-deep" : "bg-agent animate-pulse")} />
-        {STEPS[current].caption}
+
+      <figcaption className="mt-5 flex items-center gap-2.5 text-sm text-slate-700" aria-live="polite">
+        <span className="relative flex size-2.5 shrink-0">
+          {animate && current < STEPS.length - 1 && (
+            <span aria-hidden className={cn("absolute inline-flex size-full animate-ping rounded-full opacity-60", STEPS[current].active.includes("gate") ? "bg-gate" : "bg-agent")} />
+          )}
+          <span
+            aria-hidden
+            className={cn(
+              "relative inline-flex size-2.5 rounded-full",
+              STEPS[current].active.includes("gate") ? "bg-gate" : current === STEPS.length - 1 ? "bg-emerald-deep" : "bg-agent",
+            )}
+          />
+        </span>
+        <span key={current} className="animate-in fade-in slide-in-from-bottom-1 duration-300">
+          {STEPS[current].caption}
+        </span>
       </figcaption>
       <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2 bg-agent" /> AI agent
+          <span aria-hidden className="size-2 rounded-sm bg-agent" /> AI agent
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2 bg-emerald-deep" /> Code step
+          <span aria-hidden className="size-2 rounded-sm bg-emerald-deep" /> Code step
         </span>
         <span className="flex items-center gap-1.5">
-          <span aria-hidden className="size-2 bg-gate" /> Your approval
+          <span aria-hidden className="size-2 rounded-sm bg-gate" /> Your approval
         </span>
       </p>
     </figure>
