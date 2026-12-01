@@ -64,19 +64,33 @@ export function nodeStates(events: LiveEvent[]): Record<string, NodeState> {
   const set = (id: string, patch: Partial<NodeState>) => {
     states[id] = { ...(states[id] ?? { status: "idle" }), ...patch };
   };
+  // Repeat passes (theme refinement, QA revision rounds) are labelled so a second run of a node reads as intended.
+  const starts: Record<string, number> = {};
+  let classifyPass = 0;
+  const repeatLabel = (id: string, n: number): string | undefined => {
+    if (n < 2) return undefined;
+    if (id === "theme-analyst") return "refining the themes";
+    if (id === "pulse-writer" || id === "explainer-writer") return `revising, round ${n - 1}`;
+    if (id === "qa-critic") return `check ${n}`;
+    return `pass ${n}`;
+  };
 
   for (const e of events) {
     const p = e.payload;
     switch (e.type) {
       case "agent.started":
+        starts[e.agentId] = (starts[e.agentId] ?? 0) + 1;
         set(e.agentId, {
           status: "running",
           model: p.model as string | undefined,
           promptVersion: p.promptVersion as string | undefined,
-          detail: undefined,
+          detail: repeatLabel(e.agentId, starts[e.agentId]),
         });
         // Classification is finished once the Quote Curator (or a theme refinement) starts using it.
-        if (e.agentId === "quote-curator" && states.classifier.status === "running")
+        if (
+          (e.agentId === "quote-curator" || e.agentId === "theme-analyst") &&
+          states.classifier.status === "running"
+        )
           set("classifier", { status: "done", detail: undefined });
         break;
       case "agent.resumed":
@@ -87,12 +101,17 @@ export function nodeStates(events: LiveEvent[]): Record<string, NodeState> {
       case "tool.result":
         if (states[e.agentId]?.status !== "done") set(e.agentId, { status: "running" });
         if (e.agentId === "classifier")
-          set("classifier", { status: "running", detail: `batch ${p.batch ?? ""}` });
+          set("classifier", {
+            status: "running",
+            detail: `${classifyPass > 1 ? "second pass, " : ""}batch ${p.batch ?? ""}`,
+          });
         break;
       case "agent.finished": {
         const tokens = Number(p.inputTokens ?? 0) + Number(p.outputTokens ?? 0);
+        // Once finished, the card shows totals again; repeat-pass wording only applies while it works.
         set(e.agentId, {
           status: "done",
+          detail: undefined,
           tokens: tokens || states[e.agentId]?.tokens,
           durationMs: p.durationMs as number | undefined,
         });
@@ -109,7 +128,13 @@ export function nodeStates(events: LiveEvent[]): Record<string, NodeState> {
           });
         break;
       case "agent.handoff":
-        if (e.agentId === "theme-analyst") set("classifier", { status: "running" });
+        if (e.agentId === "theme-analyst") {
+          classifyPass += 1;
+          set("classifier", {
+            status: "running",
+            detail: classifyPass > 1 ? "second pass, with the refined themes" : undefined,
+          });
+        }
         break;
       case "qa.revision_requested":
         set("qa-critic", { status: "done", detail: "requested revisions" });
@@ -199,4 +224,13 @@ export function decisionsFrom(events: LiveEvent[]): { approved: string[]; reject
       latest.set(String(e.payload.action), String(e.payload.decision));
   const pick = (d: string) => [...latest].filter(([, v]) => v === d).map(([k]) => k);
   return { approved: pick("approved"), rejected: pick("rejected") };
+}
+
+/** "Classifier: second pass, batch 12", "Pulse Writer and Explainer Writer: revising, round 1", or "X is working". */
+export function workingCaption(nodes: { label: string; detail?: string }[]): string {
+  const names = nodes.map((n) => n.label).join(" and ");
+  const details = [...new Set(nodes.map((n) => n.detail))];
+  const shared = details.length === 1 ? details[0] : undefined;
+  if (shared && !/^batch \d+$/.test(shared)) return `${names}: ${shared}`;
+  return `${names} ${nodes.length > 1 ? "are" : "is"} working`;
 }

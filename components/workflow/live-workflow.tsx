@@ -44,6 +44,7 @@ import {
   type NodeStatus,
   replayDelays,
   type CollectorSummary,
+  workingCaption,
 } from "./graph-model";
 import { describeEvent, EventBody, modelName } from "./event-describe";
 import { AgentGraph, AgentGraphList, type AgentGraphNode, type GraphStatus } from "./agent-graph";
@@ -512,7 +513,7 @@ function Topology({
   const caption = gateWaiting
     ? "Waiting for approval"
     : working.length
-      ? `${working.join(" and ")} ${working.length > 1 ? "are" : "is"} working`
+      ? workingCaption(workingNodes.map((n) => ({ label: n.label, detail: states[n.id]?.detail })))
       : states.collector?.status === "idle"
         ? "Not started"
         : RUN_NODES.some((n) => statusOf(n.id) === "failed")
