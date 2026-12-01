@@ -137,7 +137,10 @@ export async function writeExplainer(runId: string, fixes: string[]) {
 }
 writeExplainer.maxRetries = 30;
 
-export async function qa(runId: string, round: number): Promise<{ status: "pass" | "revise"; pulse: string[]; explainer: string[]; blocking: string[] }> {
+export async function qa(
+  runId: string,
+  round: number,
+): Promise<{ status: "pass" | "revise"; pulse: string[]; explainer: string[]; blocking: string[]; codeViolations: string[] }> {
   "use step";
   const s = await services(runId);
   if (round === 1) await setRunState(s.db, s.emit, runId, "REVIEWING");
@@ -147,9 +150,20 @@ export async function qa(runId: string, round: number): Promise<{ status: "pass"
     pulse: verdict.fixes.filter((f) => f.target === "pulse").map((f) => f.instruction),
     explainer: verdict.fixes.filter((f) => f.target === "explainer").map((f) => f.instruction),
     blocking: P.blockingViolations(verdict.violations).map((v) => v.message),
+    codeViolations: verdict.violations.map((v) => v.message),
   };
 }
 qa.maxRetries = 30;
+
+/** Records the critic's remaining notes when the drafts go ahead to approval without them. */
+export async function noteQaAdvisory(runId: string, notes: string[]): Promise<void> {
+  "use step";
+  const s = await services(runId);
+  await s.emit("qa-critic", "warning", {
+    message: `All automatic checks pass. The QA Critic's remaining suggestions were not applied after ${notes.length ? "the last revision" : "review"}; the admin decides on the approval page.`,
+    notes,
+  });
+}
 
 export async function publish(runId: string): Promise<{ doc: string; email: string }> {
   "use step";

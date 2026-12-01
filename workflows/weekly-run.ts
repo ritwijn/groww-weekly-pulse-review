@@ -51,7 +51,12 @@ export async function weeklyRun(runId: string) {
       const verdict = await S.qa(runId, round);
       if (verdict.blocking.length) throw new Error(`${S.NEEDS_ATTENTION} ${verdict.blocking.join("; ")}`);
       if (verdict.status === "pass") break;
-      if (round > MAX_QA_ROUNDS) throw new Error(`${S.NEEDS_ATTENTION} Drafts still fail checks after ${MAX_QA_ROUNDS} revisions.`);
+      if (round > MAX_QA_ROUNDS) {
+        // Code checks are the hard gate; after the last round the critic's opinion is advisory.
+        if (verdict.codeViolations.length) throw new Error(`${S.NEEDS_ATTENTION} Drafts still fail checks after ${MAX_QA_ROUNDS} revisions.`);
+        await S.noteQaAdvisory(runId, [...verdict.pulse, ...verdict.explainer]);
+        break;
+      }
       await Promise.all([
         verdict.pulse.length ? S.writePulse(runId, verdict.pulse) : Promise.resolve(),
         verdict.explainer.length ? S.writeExplainer(runId, verdict.explainer) : Promise.resolve(),

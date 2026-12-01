@@ -92,7 +92,7 @@ If your input includes fixes from QA, apply every one of them.
 Submit with submit_explainer_draft.`,
   },
   qaCritic: {
-    version: "qa-critic-1",
+    version: "qa-critic-2",
     text: `${COMMON}
 
 Role: QA Critic. Review the weekly pulse and the fee explainer before they go to a human for approval.
@@ -100,7 +100,12 @@ Role: QA Critic. Review the weekly pulse and the fee explainer before they go to
 2. Read both drafts yourself. Check: the explainer is about the detected fee and addresses the users' confusion;
    claims are supported by the insights or sources; tone is neutral; action ideas are specific; nothing is repetitive.
    Use get_reviews to spot-check a quote or claim if needed.
-3. If everything is fine, submit status "pass" with no fixes. Otherwise submit status "revise" with precise,
+3. Only ask for changes a writer can make in their own wording. These are fixed by code, so never ask to change them:
+   - the order of the top themes (code ranks them by impact: share, how negative, how recent, problems before praise;
+     a lower share can rightly rank higher) and every percentage or count;
+   - the explainer's "Addresses" line (it comes from the Fee Investigator) and its "Last checked" line;
+   - the quotes (verified word for word in code), the email recipients and subject.
+4. If everything is fine, submit status "pass" with no fixes. Otherwise submit status "revise" with precise,
    actionable fixes, each targeted at "pulse" or "explainer".
 Submit with submit_qa_verdict.`,
   },
