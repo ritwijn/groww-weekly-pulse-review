@@ -138,3 +138,7 @@ Everything from the production run of 30 Nov 2026 is in [`deliverables/`](delive
 | D5 | Reviews CSV | [`deliverables/reviews_sample.csv`](deliverables/reviews_sample.csv) (the 1,500 classified reviews); full datasets at [/reviews](https://groww-weekly-pulse-review-rho.vercel.app/reviews) and `data/reviews.seed.csv` |
 | D6 | Source list | [Sources](#sources) above and [`deliverables/sources.md`](deliverables/sources.md) |
 | D7 | This README | — |
+
+---
+
+Built by [Ritwij](https://www.linkedin.com/in/ritwijn/).

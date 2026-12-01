@@ -36,6 +36,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer>
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 sm:px-8">
             <p>Groww Weekly Pulse · built with public app-store reviews</p>
+            <p>
+              Built by{" "}
+              <a href="https://www.linkedin.com/in/ritwijn/" target="_blank" rel="noreferrer" className="font-semibold text-agent-deep hover:underline">
+                Ritwij
+              </a>
+            </p>
           </div>
         </footer>
         <Toaster />
