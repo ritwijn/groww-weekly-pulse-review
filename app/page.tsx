@@ -37,7 +37,7 @@ const OUTPUTS = [
   { title: "Saved after approval", text: "A Google Doc entry and an email draft, written only once a person approves." },
 ];
 
-/** Visitors: the review tape, what the app does, the desk at work, and Run now. Results come after a run. */
+/** Visitors: the review tape, what the app does, how a run works, and Run now. Results come after a run. */
 function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
   return (
     <div className="pb-10">
@@ -50,7 +50,7 @@ function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
       <section className="grid gap-12 pt-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:pt-20">
         <div>
           <h1 className="font-heading text-[clamp(2.4rem,5vw,4.1rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink">
-            Every Monday, a desk of AI agents reads Groww&rsquo;s reviews and writes the product update.
+            Every Monday, AI agents read Groww&rsquo;s reviews and write the product update.
           </h1>
           <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-slate-700">
             They sort thousands of app-store reviews, find what&rsquo;s going wrong, explain the fee users misread most, and wait for a person to
@@ -74,8 +74,8 @@ function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
         </div>
 
         <div>
-          <h2 className="font-heading text-lg font-bold text-ink">The desk</h2>
-          <p className="mt-1 text-sm text-slate-600">Who does what in a run, in order.</p>
+          <h2 className="font-heading text-lg font-bold text-ink">How a run works</h2>
+          <p className="mt-1 text-sm text-slate-600">Four steps, and which agents do each one.</p>
           <div className="mt-5 border-t-2 border-ink">
             <StagePreview />
           </div>
