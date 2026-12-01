@@ -124,7 +124,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
       </div>
       {typeof rescue === "string" && rescue !== "allowed" && <p className="-mt-3 mb-6 max-w-2xl text-sm text-slate-600">{rescue}</p>}
       <div className="mb-8 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <MetricCard label="Trigger" value={run.trigger === "cron" ? "Weekly cron" : run.trigger === "local" ? "Local test" : "Run now"} hint={formatDateTimeIst(run.startedAt)} />
+        <MetricCard label="Trigger" value={run.trigger === "cron" ? "Weekly cron" : run.trigger === "local" ? "Local test" : "Analyze reviews"} hint={formatDateTimeIst(run.startedAt)} />
         <MetricCard label="Inference engine" value={<span className="text-sm">{engines}</span>} />
         <MetricCard label="Inference spend" value={`$${totalCost.toFixed(2)}`} hint={`${formatNumber(totalTokens)} tokens`} tone="emerald" />
         <MetricCard

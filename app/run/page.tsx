@@ -23,5 +23,5 @@ async function PlayLatest() {
   await connection();
   const { withOutputs } = await getDashboardRuns();
   if (withOutputs) redirect(`/runs/${withOutputs}?play=1`);
-  return <Panel className="p-10 text-center text-sm text-slate-600">No run is available yet. The first one starts when an admin clicks Run now.</Panel>;
+  return <Panel className="p-10 text-center text-sm text-slate-600">No run is available yet. The first one starts when an admin clicks Analyze reviews.</Panel>;
 }

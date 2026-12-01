@@ -31,7 +31,7 @@ export function RunNowButton({
       return;
     }
     const cost = lastCostUsd && lastCostUsd > 0 ? `about $${lastCostUsd.toFixed(2)}` : "roughly $2";
-    if (!window.confirm(`Start a new run? It calls the LLM and costs ${cost}.`)) return;
+    if (!window.confirm(`Analyze reviews now? This starts a new run that calls the LLM and costs ${cost}.`)) return;
     startTransition(async () => {
       const res = await fetch("/api/runs", { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as { runId?: string; error?: string };
@@ -39,7 +39,7 @@ export function RunNowButton({
         toast.error(data.error ?? "Could not start a run");
         return;
       }
-      toast.success("Run started");
+      toast.success("Analysis started");
       router.push(`/runs/${data.runId}`);
     });
   };
@@ -55,7 +55,7 @@ export function RunNowButton({
       )}
     >
       <Play className="size-4" aria-hidden />
-      {pending ? "Starting…" : "Run now"}
+      {pending ? "Starting…" : "Analyze reviews"}
     </button>
   );
 }

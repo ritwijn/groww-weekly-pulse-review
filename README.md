@@ -6,7 +6,7 @@ Weekly AI agents that turn Groww app reviews into a product pulse and a sourced 
 
 ## What it does
 
-Each week, when an admin clicks **Run now**, a team of AI agents:
+Each week, when an admin clicks **Analyze reviews**, a team of AI agents:
 
 1. **Collects** new Groww reviews from the Play Store and the App Store, removes personal details, and stores them.
 2. **Finds themes**: the Theme Analyst defines up to 5 themes; every sampled review is sorted into one; code computes the counts and ranks the top 3.
@@ -17,7 +17,7 @@ Each week, when an admin clicks **Run now**, a team of AI agents:
 7. **Proposes** two MCP actions (a Pulse Log entry and an email draft) and **waits for an admin to approve each one**.
 8. After approval, the app's **MCP client calls the app's MCP server**, which appends to the Pulse Log and saves an email draft. If Google is connected, the same tools also append to a **real Google Doc** and save a **real Gmail draft**. **No email is ever sent.**
 
-Anyone can watch the agents work on each run's page. **Run now** starts a real run only for an admin (passcode); without the passcode it plays the latest stored run, so visitors never spend LLM tokens.
+Anyone can watch the agents work on each run's page. **Analyze reviews** starts a real run only for an admin (passcode); without the passcode it plays the latest stored run, so visitors never spend LLM tokens.
 
 ## Where approval happens
 
@@ -118,12 +118,12 @@ Push to `main`; Vercel builds and deploys. No cron is scheduled: an admin starts
 
 ## Security notes
 
-- Public pages are read-only. Run now, approve, edit and reject require an admin session (scrypt-hashed passcode, HMAC-signed HttpOnly SameSite=Strict cookie, login rate limit) and a same-origin request.
+- Public pages are read-only. Analyze reviews, approve, edit and reject require an admin session (scrypt-hashed passcode, HMAC-signed HttpOnly SameSite=Strict cookie, login rate limit) and a same-origin request.
 - The cron route requires `CRON_SECRET`; the MCP server requires `MCP_INTERNAL_TOKEN`.
 - Review text is PII-scrubbed before storage and again before any event is stored; reviewer names are never kept.
 - Agents treat review text as data; they have no side-effect tools; MCP runs only from approved, fingerprint-bound payloads.
 - Production responses carry CSP, `X-Frame-Options: DENY`, `nosniff`, a strict referrer policy and a restrictive permissions policy.
-- LLM spend is protected: only admins can start runs (max 2 manual runs a day, each confirmed with its expected cost), visitors' **Run now** plays back the latest run, and each run has a token budget.
+- LLM spend is protected: only admins can start runs (max 2 manual runs a day, each confirmed with its expected cost), visitors' **Analyze reviews** plays back the latest run, and each run has a token budget.
 
 ## Deliverables
 
@@ -131,7 +131,7 @@ Everything from the production run of 1 Dec 2026 is in [`deliverables/`](deliver
 
 | # | Deliverable | Where |
 |---|---|---|
-| D1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now**) · [demo video (2:52)](deliverables/demo.mp4) |
+| D1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Analyze reviews**) · [demo video (2:52)](deliverables/demo.mp4) |
 | D2 | Weekly product pulse | [`deliverables/weekly_pulse_2026-12-01.md`](deliverables/weekly_pulse_2026-12-01.md), fee explainer [`deliverables/fee_explainer_2026-12-01.md`](deliverables/fee_explainer_2026-12-01.md) |
 | D3 | Notes/Doc snippet | [`deliverables/pulse_log_entry.md`](deliverables/pulse_log_entry.md), [screenshot](deliverables/screenshots/04_pulse_log_entry.png), live [/pulse-log](https://groww-weekly-pulse-review-rho.vercel.app/pulse-log) |
 | D4 | Email draft | [`deliverables/email_draft.md`](deliverables/email_draft.md), [screenshot](deliverables/screenshots/05_email_draft.png), live [/drafts](https://groww-weekly-pulse-review-rho.vercel.app/drafts) |

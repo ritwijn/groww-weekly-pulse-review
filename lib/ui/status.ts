@@ -82,7 +82,7 @@ export function describeRun(
       return { headline: `Needs attention: ${opts.error ?? "the run stopped before approval."}`, tone: "problem" };
     case "COMPLETED": {
       if (opts.trigger === "local" && !opts.doc && !opts.email) {
-        return { headline: "Completed local analysis test. Publishing and approval only run via Run now or the weekly schedule.", tone: "neutral" };
+        return { headline: "Completed local analysis test. Publishing and approval only run via Analyze reviews or the weekly schedule.", tone: "neutral" };
       }
       const doc = opts.doc === "executed" ? "entry logged" : opts.doc === "rejected" ? "entry rejected" : "entry not logged";
       const email = opts.email === "executed" ? "draft created" : opts.email === "rejected" ? "draft rejected" : "no draft";

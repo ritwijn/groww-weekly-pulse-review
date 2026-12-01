@@ -4,7 +4,7 @@ All files come from the production run of **1 Dec 2026** (run `eee0e201`, manual
 
 | # | Deliverable | File |
 |---|---|---|
-| 1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now** to watch the agents) · [demo video (2:52)](demo.mp4) |
+| 1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Analyze reviews** to watch the agents) · [demo video (2:52)](demo.mp4) |
 | 2 | Weekly product pulse | [`weekly_pulse_2026-12-01.md`](weekly_pulse_2026-12-01.md) (250 words) |
 | 3 | Fee explainer | [`fee_explainer_2026-12-01.md`](fee_explainer_2026-12-01.md) (6 bullets, 2 official sources, "Last checked") |
 | 4 | Notes/Doc snippet (appended entry) | [`pulse_log_entry.md`](pulse_log_entry.md) · live: [/pulse-log](https://groww-weekly-pulse-review-rho.vercel.app/pulse-log). Also appended to a Google Doc |
@@ -32,7 +32,7 @@ Themes are defined fresh each run by the Theme Analyst (5 at most, plus Other). 
 
 ## How to re-run for a new week
 
-- **Run it:** sign in as admin on the live site and click **Run now** (max 2 runs a day). The run fetches the latest reviews from both stores, uses the last 12 weeks, and stops at the approval page. Without the passcode, Run now plays back the latest run without calling any model.
+- **Run it:** sign in as admin on the live site and click **Analyze reviews** (max 2 runs a day). The run fetches the latest reviews from both stores, uses the last 12 weeks, and stops at the approval page. Without the passcode, Analyze reviews plays back the latest run without calling any model.
 - **Approve:** on the Approval page, approve the doc entry and the email draft. Only then are they appended to the Google Doc and saved as a Gmail draft.
 - **Automatic (optional):** the weekly cron is off. Adding it back to `vercel.json` (see the main README) runs it every Monday at 09:00 IST.
 - **Locally:** `npm run pipeline:local` runs the same pipeline against your own database (see [Running locally](../README.md#running-locally)).
@@ -49,5 +49,5 @@ Screenshots are from the 30 Nov run; the layout is the same, the numbers differ.
 | [`04_pulse_log_entry.png`](screenshots/04_pulse_log_entry.png) | The appended Pulse Log entry |
 | [`05_email_draft.png`](screenshots/05_email_draft.png) | The email draft |
 | [`06_reviews.png`](screenshots/06_reviews.png) | Reviews explorer and CSV downloads |
-| [`07_run_now_approval_step.png`](screenshots/07_run_now_approval_step.png) | Run now: the run pauses at approval and shows the Google Doc entry and Gmail draft |
-| [`08_run_now_results.png`](screenshots/08_run_now_results.png) | Run now: results after approval |
+| [`07_run_now_approval_step.png`](screenshots/07_run_now_approval_step.png) | Analyze reviews: the run pauses at approval and shows the Google Doc entry and Gmail draft |
+| [`08_run_now_results.png`](screenshots/08_run_now_results.png) | Analyze reviews: results after approval |

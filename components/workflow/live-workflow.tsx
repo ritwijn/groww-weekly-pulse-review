@@ -72,7 +72,6 @@ export function LiveWorkflow({
   const [active, setActive] = useState(initialActive);
   const [replayAt, setReplayAt] = useState<number | null>(autoplay && !initialActive ? 0 : null);
   const [playing, setPlaying] = useState(Boolean(autoplay && !initialActive));
-  const [speed, setSpeed] = useState(1);
   const [openNode, setOpenNode] = useState<string | null>(null);
   const lastSeq = useRef(initialEvents.at(-1)?.seq ?? 0);
   const delays = useMemo(() => replayDelays(events), [events]);
@@ -127,10 +126,10 @@ export function LiveWorkflow({
     if (!isPlaying || replayAt === null) return;
     const t = setTimeout(
       () => setReplayAt((i) => (i === null ? null : i + 1)),
-      (delays[replayAt] ?? 100) / speed,
+      delays[replayAt] ?? 100,
     );
     return () => clearTimeout(t);
-  }, [isPlaying, replayAt, speed, delays]);
+  }, [isPlaying, replayAt, delays]);
 
   // Tell the page (PlaybackStage) once an autoplayed run reaches its last event, so it can show the results.
   const announced = useRef(false);
@@ -234,26 +233,6 @@ export function LiveWorkflow({
           }}
           className="h-1.5 min-w-40 flex-1 cursor-pointer appearance-none rounded-full disabled:cursor-default [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:shadow-[0_0_0_4px_rgba(0,179,134,0.18)]"
         />
-        <div
-          className="flex rounded-full bg-slate-100 p-0.5 text-xs"
-          role="group"
-          aria-label="Playback speed"
-        >
-          {[1, 2, 4].map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSpeed(s)}
-              aria-pressed={speed === s}
-              className={cn(
-                "rounded px-2.5 py-1 font-semibold",
-                speed === s ? "bg-white text-ink shadow-sm" : "text-slate-500",
-              )}
-            >
-              {s}×
-            </button>
-          ))}
-        </div>
       </div>
 
       <Topology

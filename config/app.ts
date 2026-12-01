@@ -87,7 +87,7 @@ export const appConfig = {
      * (Vercel cron runs in UTC: 03:30 UTC = 09:00 IST).
      */
     cron: "30 3 * * 1",
-    label: "when an admin clicks Run now",
+    label: "when an admin clicks Analyze reviews",
     timeZone: "Asia/Kolkata",
   },
 
