@@ -11,10 +11,10 @@ export const STEP_TITLES = ["Collect reviews", "Find themes", "Write the update"
 export const STEP_SHORT = ["Collect", "Themes", "Write", "Approve"];
 /** Who works in each stage: the agent team is what makes this app different, so it's named. */
 export const STEP_INTROS = [
-  "Collector · Play Store + App Store",
-  "Theme Analyst · Classifier · Fee Investigator · Quote Curator",
-  "Pulse Writer · Explainer Writer · QA Critic",
-  "Publisher · human approval · MCP",
+  "Collector, from the Play Store and App Store",
+  "Theme Analyst, Classifier, Fee Investigator, Quote Curator",
+  "Pulse Writer, Explainer Writer, QA Critic",
+  "Publisher, then your approval before anything is saved",
 ];
 
 const marker: Record<StepState, string> = {

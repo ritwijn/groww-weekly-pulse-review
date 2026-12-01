@@ -25,7 +25,7 @@ async function FindPending() {
     <>
       <PageTitle
         title="Approval Gate"
-        description="Every MCP action waits here for an admin. Nothing is written to the Pulse Log or drafted until that action is approved."
+        description="Each action waits here for an admin. Nothing is saved until it's approved."
       />
       <Panel className="p-10 text-center">
         <p className="font-heading text-lg font-semibold text-ink">Nothing is waiting for approval</p>

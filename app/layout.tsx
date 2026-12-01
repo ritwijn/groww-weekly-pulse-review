@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     template: "%s · Groww Weekly Pulse",
   },
   description:
-    "Weekly AI agents that turn Groww app reviews into a product pulse and a sourced fee explainer, with human-approved MCP actions.",
+    "Weekly AI agents that turn Groww app reviews into a product pulse and a sourced fee explainer, and a person approves before anything is saved.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

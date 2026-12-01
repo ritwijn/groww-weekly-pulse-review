@@ -458,8 +458,8 @@ function Topology({
               <p className="mt-1 text-[11px] text-slate-500">End of the run</p>
               <p className="mt-1.5 text-xs text-slate-600">
                 {decisions.rejected.length
-                  ? `${decisions.rejected.map((a) => (a === "doc" ? "Doc entry" : "Email draft")).join(" and ")} rejected. No MCP call is made for ${decisions.rejected.length > 1 ? "them" : "it"}.`
-                  : "A rejected action stops here: no doc entry, no draft, no MCP call."}
+                  ? `${decisions.rejected.map((a) => (a === "doc" ? "Doc entry" : "Email draft")).join(" and ")} rejected. Nothing is saved for ${decisions.rejected.length > 1 ? "them" : "it"}.`
+                  : "A rejected action stops here and nothing is saved."}
               </p>
             </div>
           </div>

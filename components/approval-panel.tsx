@@ -91,9 +91,9 @@ export function ApprovalPanel({
 
   const approve = () => {
     if (duplicateWeek && !window.confirm("The Pulse Log already has an entry for this week. Append a second one anyway?")) return;
-    post(`/api/proposals/${proposal.id}/decision`, { decision: "approved", sha256: proposal.sha256, allowDuplicate: duplicateWeek || undefined }, "Approved. The MCP call runs in the workflow.");
+    post(`/api/proposals/${proposal.id}/decision`, { decision: "approved", sha256: proposal.sha256, allowDuplicate: duplicateWeek || undefined }, action === "doc" ? "Approved. Saving to the Pulse Log…" : "Approved. Saving the draft…");
   };
-  const reject = () => post(`/api/proposals/${proposal.id}/decision`, { decision: "rejected", sha256: proposal.sha256 }, "Rejected. No MCP call will be made.");
+  const reject = () => post(`/api/proposals/${proposal.id}/decision`, { decision: "rejected", sha256: proposal.sha256 }, "Rejected. Nothing will be saved.");
   const saveEdit = () => {
     let parsed: unknown;
     try {
@@ -115,7 +115,7 @@ export function ApprovalPanel({
           <div>
             <p className="flex flex-wrap items-center gap-2">
               <code className="font-mono text-sm font-medium text-agent-deep">{tool}</code>
-              <Pill tone="indigo">MCP tool #{index}</Pill>
+              <Pill tone="indigo">Action {index} of 2</Pill>
               <Pill tone={pill.tone} dot>
                 {pill.text}
               </Pill>
@@ -224,7 +224,7 @@ export function ApprovalPanel({
                   className="inline-flex items-center gap-1.5 rounded bg-ink px-4 py-2 text-sm font-semibold text-white  hover:bg-[#24315a] disabled:opacity-40"
                 >
                   <Check className="size-4" aria-hidden />
-                  {proposal.status === "approved" ? "Retry MCP call" : action === "doc" ? "Approve & append via MCP" : "Approve & save draft via MCP"}
+                  {proposal.status === "approved" ? "Try again" : "Approve"}
                 </button>
               </div>
             )}
