@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { ExplainerView } from "@/components/explainer-view";
 import { MetricCard, Panel, Pill, ShareBar } from "@/components/kit";
+import { AnalysisSummary } from "@/components/analysis-summary";
 import { ApprovalDemo } from "@/components/approval-demo";
 import { PlaybackStage } from "@/components/playback-stage";
 import { PulseView } from "@/components/pulse-view";
@@ -73,10 +74,8 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     const results =
       insights && pulse && explainer && overview ? (
         <section aria-label="Results" className="space-y-4">
-          <div>
-            <h2 className="font-heading text-2xl font-semibold text-ink">Results</h2>
-            <p className="mt-1 text-sm text-slate-600">{reviewCounts(insights).long}</p>
-          </div>
+          <h2 className="font-heading text-2xl font-semibold text-ink">Results</h2>
+          <AnalysisSummary insights={insights} />
           <div className="grid gap-6 xl:grid-cols-12">
             <Panel className="p-6 xl:col-span-7">
               <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Weekly Product Pulse · Week of {insights.run_date}</h3>
@@ -164,6 +163,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
             <p className="text-sm text-muted-foreground">Insights appear once the analysis finishes.</p>
           ) : (
             <>
+              <AnalysisSummary insights={insights} />
               <Table>
                 <TableHeader>
                   <TableRow>

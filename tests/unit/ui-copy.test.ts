@@ -189,3 +189,24 @@ describe("review filter", async () => {
     expect(reviewCounts({ review_count: 10918, sample_size: 1500, sampled: true }).short).toBe("1,500 sampled");
   });
 });
+
+describe("analysis summary cards", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { createElement } = await import("react");
+  const { AnalysisSummary } = await import("@/components/analysis-summary");
+  const base = {
+    run_date: "2026-12-07", window: { start: "2026-09-14", end: "2026-12-07", weeks: 12 }, review_count: 10758, sample_size: 2912, sampled: false,
+    themes: [{ kind: "problem" }, { kind: "problem" }, { kind: "request" }, { kind: "praise" }, { kind: "problem" }, { kind: "other" }],
+    top_themes: [], quotes: [], fee_issue: { fee_name: "Brokerage", mention_count: 91 },
+  };
+  it("shows analyzed, excluded (with reasons), themes and fee evidence", () => {
+    const html = renderToStaticMarkup(
+      createElement(AnalysisSummary, {
+        insights: { ...base, analyzed_count: 2912, excluded_count: 7846, excluded_short_count: 7449, excluded_generic_count: 397, excluded_avg_rating: 4.8, min_words: 4 } as never,
+      }),
+    );
+    for (const s of ["Reviews analyzed", "2,912", "of 10,758 in the 12-week window", "Excluded", "7,846", "avg 4.8★", "Themes", ">5<", "Fee evidence", ">91<", "7,449 too short", "397 generic praise"]) {
+      expect(html).toContain(s);
+    }
+  });
+});

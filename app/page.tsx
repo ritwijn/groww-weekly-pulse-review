@@ -7,6 +7,7 @@ import { ExplainerView } from "@/components/explainer-view";
 import { HeaderRunNow } from "@/components/header-run-now";
 import { Panel, Pill } from "@/components/kit";
 import { PulseView } from "@/components/pulse-view";
+import { AnalysisSummary } from "@/components/analysis-summary";
 import { RunStatus } from "@/components/run-status";
 import { docDestinations, draftDestinations, SavedTo } from "@/components/saved-to";
 import { DataSummary } from "@/components/data-summary";
@@ -208,6 +209,8 @@ async function Dashboard() {
           </>
         }
       />
+
+      {shown?.insights && <AnalysisSummary insights={shown.insights} />}
 
       {saved.length > 0 && <SavedTo title={`Saved for the week of ${shown?.insights?.run_date ?? ""}`} destinations={saved} />}
 
