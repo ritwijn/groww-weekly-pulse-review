@@ -6,16 +6,6 @@ import { NavLinks, StaticNavLinks } from "@/components/nav-links";
 import { PendingApprovalBadge } from "@/components/pending-approval-badge";
 import { isAdmin } from "@/lib/auth/session";
 
-function LogoMark() {
-  return (
-    <span aria-hidden className="grid size-9 place-items-center rounded-full bg-emerald-50 ring-1 ring-emerald-200">
-      <svg viewBox="0 0 24 24" className="size-5 text-emerald-deep" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M2 12h4l2.5-6 4 12 3-8 1.5 2H22" />
-      </svg>
-    </span>
-  );
-}
-
 async function MainNav() {
   const admin = await isAdmin();
   return (
@@ -34,12 +24,11 @@ async function MainNav() {
 
 export function SiteHeader() {
   return (
-    <header>
+    <header className="border-b border-line">
       <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-8">
         <div className="flex items-center gap-5">
-          <Link href="/" className="flex items-center gap-2.5">
-            <LogoMark />
-            <span className="font-heading text-lg font-bold tracking-tight text-ink">Groww Pulse</span>
+          <Link href="/" className="flex items-baseline gap-2" aria-label="Groww Weekly Pulse, home">
+            <span className="wordmark text-[1.15rem] text-ink">Groww Weekly Pulse</span>
           </Link>
           {/* Reads the session (admin menu) and the URL (active page), so it streams in; plain links render instantly. */}
           <Suspense fallback={<StaticNavLinks />}>

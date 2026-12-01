@@ -168,3 +168,16 @@ export async function ratingCounts(): Promise<Record<number, number>> {
   const rows = await db().select({ rating: reviews.rating, n: count() }).from(reviews).groupBy(reviews.rating);
   return Object.fromEntries(rows.map((r) => [r.rating, r.n]));
 }
+
+/** Recent reviews with real content, for the review tape on the home page (public data, scrubbed). */
+export async function tapeReviews(limit = 28): Promise<{ id: string; rating: number; text: string; source: ReviewSource }[]> {
+  const { reviews } = schema;
+  const rows = await db()
+    .select({ id: reviews.id, rating: reviews.rating, text: reviews.textScrubbed, source: reviews.source })
+    .from(reviews)
+    .where(sql`array_length(regexp_split_to_array(trim(${reviews.textScrubbed}), E'\\\\s+'), 1) between 6 and 30`)
+    .orderBy(desc(reviews.reviewedAt))
+    .limit(limit * 4);
+  const { isAnalyzable } = await import("@/lib/analysis/review-filter");
+  return rows.filter((r) => isAnalyzable(r.text)).slice(0, limit);
+}

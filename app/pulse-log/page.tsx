@@ -34,7 +34,7 @@ export default function PulseLogPage() {
         title="Pulse Log"
         description="One entry per approved week."
         actions={
-          <Link href="/drafts" className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100">
+          <Link href="/drafts" className="inline-flex items-center gap-2 rounded bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-agent-deep ring-1 ring-indigo-100 hover:bg-indigo-100">
             <Mail className="size-4" aria-hidden /> View email drafts
           </Link>
         }
@@ -90,7 +90,7 @@ async function Entries() {
             </div>
             <div className="flex flex-wrap gap-2">
               {e.top_themes.map((t) => (
-                <span key={t} className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                <span key={t} className="rounded bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
                   {t}
                 </span>
               ))}
@@ -144,7 +144,7 @@ async function Entries() {
               const ae = a.entry as Entry;
               return (
                 <li key={a.id} id={`week-${a.weekOf}`}>
-                  <details className="group rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-card">
+                  <details className="group rounded-md bg-white ring-1 ring-black/[0.04] shadow-card">
                     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
                       <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-xs font-medium text-agent-deep">Week of {a.weekOf}</span>
                       <span className="text-sm font-medium text-ink">{ae.top_themes[0]}</span>

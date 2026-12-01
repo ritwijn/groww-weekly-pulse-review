@@ -50,7 +50,7 @@ export function ApprovalDemo({
     <section aria-label="Approval" className="rounded-2xl border border-amber-200 bg-amber-50/40 p-6 shadow-card">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className={cn("grid size-10 place-items-center rounded-xl bg-gate text-amber-950", stage === "pending" && "gate-waiting")}>
+          <span className={cn("grid size-10 place-items-center rounded-md bg-gate text-amber-950", stage === "pending" && "gate-waiting")}>
             <Gavel className="size-5" aria-hidden />
           </span>
           <div>
@@ -64,7 +64,7 @@ export function ApprovalDemo({
           <button
             type="button"
             onClick={() => setStage("writing")}
-            className="inline-flex items-center gap-2 rounded-full bg-emerald-brand px-5 py-2.5 text-sm font-semibold text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)]"
+            className="inline-flex items-center gap-2 rounded bg-ink px-5 py-2.5 text-sm font-semibold text-white  transition hover:bg-[#24315a]"
           >
             <Check className="size-4" aria-hidden /> Approve
           </button>
@@ -73,7 +73,7 @@ export function ApprovalDemo({
             <Loader2 className="size-4 animate-spin" aria-hidden /> Saving
           </span>
         ) : (
-          <span className="pop-in inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200">
+          <span className="pop-in inline-flex items-center gap-2 rounded bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200">
             <Check className="size-4" aria-hidden /> Saved
           </span>
         )}
@@ -81,7 +81,15 @@ export function ApprovalDemo({
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Google Doc */}
-        <div className="overflow-hidden rounded-xl bg-white shadow-raised ring-1 ring-line">
+        <div className="relative overflow-hidden rounded-md bg-white shadow-raised ring-1 ring-line">
+          {stage !== "pending" && (
+            <div aria-hidden className="pointer-events-none absolute right-6 top-16 z-10 sm:right-10">
+              <div className="stamp rounded-sm border-[3px] border-double border-stamp px-4 py-1.5 text-center text-stamp opacity-85 mix-blend-multiply">
+                <p className="font-heading text-[1.6rem] font-black leading-tight tracking-[0.14em]">APPROVED</p>
+                <p className="text-[10px] font-semibold tracking-wide">for the Pulse Log</p>
+              </div>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 border-b border-line bg-slate-50 px-4 py-2.5">
             <p className="flex items-center gap-2 text-sm font-medium text-ink">
               <span className="grid size-6 place-items-center rounded bg-[#4285f4] text-white">
@@ -123,7 +131,7 @@ export function ApprovalDemo({
 
         {/* Gmail draft */}
         {email && (
-          <div className="flex flex-col overflow-hidden rounded-xl bg-white shadow-raised ring-1 ring-line">
+          <div className="flex flex-col overflow-hidden rounded-md bg-white shadow-raised ring-1 ring-line">
             <div className="flex items-center justify-between gap-2 bg-slate-800 px-4 py-2.5 text-sm text-white">
               <p className="flex items-center gap-2 font-medium">
                 <Mail className="size-4" aria-hidden /> Draft
@@ -160,14 +168,14 @@ export function ApprovalDemo({
 function StatusChip({ stage, pending, done, dark }: { stage: Stage; pending: string; done: string; dark?: boolean }) {
   if (stage === "saved")
     return (
-      <span className="pop-in inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
+      <span className="pop-in inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
         <Check className="size-3" aria-hidden /> {done}
       </span>
     );
   return (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1",
+        "rounded px-2 py-0.5 text-[11px] font-semibold ring-1",
         dark ? "bg-slate-700 text-amber-200 ring-slate-600" : "bg-amber-50 text-amber-800 ring-amber-200",
       )}
     >

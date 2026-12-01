@@ -1,4 +1,3 @@
-import { Check, FileSearch, Gavel, PenLine, Shapes, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type StepState = "done" | "active" | "waiting" | "failed" | "todo";
@@ -17,42 +16,33 @@ export const STEP_INTROS = [
   "Pulse Writer · Explainer Writer · QA Critic",
   "Publisher · human approval · MCP",
 ];
-const ICONS = [FileSearch, Shapes, PenLine, Gavel];
 
-const dot: Record<StepState, string> = {
-  done: "bg-emerald-deep text-white",
-  active: "bg-agent text-white node-running",
-  waiting: "bg-gate text-amber-950 gate-waiting",
-  failed: "bg-red-500 text-white",
-  todo: "bg-slate-100 text-slate-500",
+const marker: Record<StepState, string> = {
+  done: "bg-emerald-deep",
+  active: "bg-agent animate-pulse",
+  waiting: "bg-gate animate-pulse",
+  failed: "bg-debit",
+  todo: "bg-transparent ring-1 ring-inset ring-slate-400",
 };
+const statusText: Record<StepState, string> = { done: "Done", active: "Working", waiting: "Waiting for approval", failed: "Stopped", todo: "" };
 
-/** The four stages as a vertical list, each with the agents that work in it. */
+/** The four stages as ruled rows: number, stage, who works on it, and its state. */
 export function StageList({ steps, className }: { steps: WeekStep[]; className?: string }) {
   return (
-    <ol className={cn("relative space-y-1", className)} aria-label="Stages">
-      {steps.map((s, i) => {
-        const Icon = ICONS[i];
-        return (
-          <li
-            key={s.title}
-            className={cn("relative flex items-start gap-4 rounded-2xl px-3 py-3 transition-colors duration-300", s.state === "active" && "bg-indigo-50/60", s.state === "waiting" && "bg-amber-50/70")}
-          >
-            {i < steps.length - 1 && (
-              <span aria-hidden className="absolute top-12 left-[1.95rem] h-[calc(100%-2rem)] w-0.5 overflow-hidden rounded-full bg-slate-200">
-                <span className={cn("block w-full rounded-full bg-emerald-deep transition-[height] duration-500 ease-out", s.state === "done" ? "h-full" : "h-0")} />
-              </span>
-            )}
-            <span className={cn("relative z-10 grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-300", dot[s.state])}>
-              {s.state === "done" ? <Check className="pop-in size-4" aria-hidden /> : s.state === "failed" ? <X className="size-4" aria-hidden /> : <Icon className="size-4" aria-hidden />}
-            </span>
-            <div className="min-w-0 pt-0.5">
-              <p className={cn("text-[15px] font-semibold transition-colors", s.state === "todo" ? "text-slate-700" : "text-ink")}>{s.title}</p>
-              <p className="mt-0.5 text-[13px] leading-snug text-slate-500">{s.detail}</p>
-            </div>
-          </li>
-        );
-      })}
+    <ol className={cn("divide-y divide-line", className)} aria-label="Stages">
+      {steps.map((s, i) => (
+        <li key={s.title} className={cn("grid grid-cols-[2.25rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-4 transition-colors duration-300", s.state === "active" && "bg-agent/[0.04]")}>
+          <span className={cn("font-figure text-2xl leading-none", s.state === "todo" ? "text-slate-400" : "text-ink")}>{i + 1}</span>
+          <div className="min-w-0">
+            <p className="font-heading text-base font-bold text-ink">{s.title}</p>
+            <p className="mt-0.5 text-sm text-slate-600">{s.detail}</p>
+          </div>
+          <span className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            {statusText[s.state] && <span className="hidden sm:inline">{statusText[s.state]}</span>}
+            <span aria-hidden className={cn("size-3 transition-colors duration-300", marker[s.state])} />
+          </span>
+        </li>
+      ))}
     </ol>
   );
 }
@@ -71,8 +61,8 @@ export function StageBar({ steps, className }: { steps: WeekStep[]; className?: 
     <ol className={cn("grid grid-cols-4 gap-2", className)} aria-label="Progress">
       {steps.map((s, i) => (
         <li key={s.title} aria-label={`${s.title}: ${s.state === "todo" ? "not started" : s.state}`}>
-          <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
-            <div className={cn("h-full rounded-full transition-all duration-700", fill[s.state])} />
+          <div className="h-1.5 overflow-hidden bg-slate-200">
+            <div className={cn("h-full transition-all duration-700", fill[s.state])} />
           </div>
           <p
             className={cn(

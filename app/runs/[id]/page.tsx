@@ -75,7 +75,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     const results =
       insights && pulse && explainer && overview ? (
         <section aria-label="Results" className="space-y-10 border-t border-line pt-10">
-          <p className="text-sm font-semibold text-emerald-deep">Results for the week of {insights.run_date}</p>
+          <h2 className="font-heading text-2xl font-bold tracking-tight text-ink">This week&rsquo;s results</h2>
           <WeekBrief insights={insights} pulse={pulse} explainer={explainer} quotes={overview.quotes} headingLevel="h2" />
           <p className="text-sm">
             <Link href={`/runs/${id}`} className="font-medium text-agent-deep underline underline-offset-4">

@@ -23,7 +23,7 @@ export function supportSnippet(body: string): string | null {
 export function DraftCard({ draft, compact }: { draft: DraftRow; compact?: boolean }) {
   const snippet = supportSnippet(draft.bodyMarkdown);
   return (
-    <article className="overflow-hidden rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-card">
+    <article className="overflow-hidden rounded-md bg-white ring-1 ring-black/[0.04] shadow-card">
       <div className="flex items-center justify-between gap-2 bg-red-50 px-5 py-3 ring-1 ring-inset ring-red-200">
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-red-700">
           <Ban className="size-4" aria-hidden /> Draft
@@ -64,7 +64,7 @@ export function DraftCard({ draft, compact }: { draft: DraftRow; compact?: boole
         <span className="flex gap-2">
           {snippet && <CopyButton text={snippet} label="Copy support snippet" done="Support snippet copied" />}
           {compact && (
-            <Link href={`/drafts/${draft.id}`} className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-agent-deep ring-1 ring-indigo-100">
+            <Link href={`/drafts/${draft.id}`} className="rounded bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-agent-deep ring-1 ring-indigo-100">
               Open draft
             </Link>
           )}

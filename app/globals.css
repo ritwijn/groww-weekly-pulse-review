@@ -7,21 +7,24 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-archivo);
   --font-mono: var(--font-jetbrains);
-  --font-heading: var(--font-jakarta);
+  --font-heading: var(--font-archivo);
+  --font-voice: var(--font-newsreader);
   /* Brand palette */
-  --color-emerald-brand: #00d09c;
-  --color-emerald-deep: #00b386;
-  --color-agent: #6366f1;
-  --color-agent-deep: #4f46e5;
+  --color-emerald-brand: #00a57a;
+  --color-emerald-deep: #008a66;
+  --color-agent: #4433c8;
+  --color-agent-deep: #3626a8;
   --color-gate: #f59e0b;
   --color-gate-deep: #d97706;
-  --color-ink: #0f172a;
-  --color-canvas: #f8fafc;
-  --color-line: #e2e8f0;
-  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.04);
-  --shadow-raised: 0 8px 28px rgb(0 0 0 / 0.08);
+  --color-ink: #16213d;
+  --color-debit: #c8102e;
+  --color-stamp: #4433c8;
+  --color-canvas: #f3f5f0;
+  --color-line: #d3dbd0;
+  --shadow-card: 0 1px 0 rgb(22 33 61 / 0.05);
+  --shadow-raised: 0 2px 0 rgb(22 33 61 / 0.06), 0 10px 24px -12px rgb(22 33 61 / 0.18);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -88,7 +91,7 @@
   --chart-3: #f59e0b;
   --chart-4: #ef4444;
   --chart-5: #94a3b8;
-  --radius: 0.75rem;
+  --radius: 0.375rem;
   --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
   --sidebar-primary: #00d09c;
@@ -167,3 +170,25 @@
 @media (prefers-reduced-motion: reduce) {
   .sieve-dot { animation: none; }
 }
+
+/* ---------- Identity: brokerage paperwork ---------- */
+/* Headings: Archivo semi-condensed. Figures: condensed and tabular, like a quote board. */
+.font-heading { font-stretch: 88%; }
+.font-figure { font-family: var(--font-archivo); font-stretch: 72%; font-variant-numeric: tabular-nums; font-weight: 700; letter-spacing: -0.01em; }
+.font-voice { font-family: var(--font-newsreader); font-style: italic; }
+.wordmark { font-family: var(--font-archivo); font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; }
+
+/* The review tape: real reviews scroll past like a market ticker. */
+@keyframes tape { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.tape-track { animation: tape 90s linear infinite; }
+.tape:hover .tape-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .tape-track { animation: none; } }
+
+/* The approval stamp lands once. */
+@keyframes stamp-land {
+  0% { opacity: 0; transform: rotate(-14deg) scale(1.8); }
+  60% { opacity: 1; transform: rotate(-9deg) scale(0.94); }
+  100% { opacity: 1; transform: rotate(-10deg) scale(1); }
+}
+.stamp { animation: stamp-land 420ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@media (prefers-reduced-motion: reduce) { .stamp { animation: none; transform: rotate(-10deg); } }

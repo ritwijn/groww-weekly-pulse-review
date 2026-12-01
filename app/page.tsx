@@ -1,21 +1,22 @@
-import { ArrowRight, Check, FileText, Lightbulb, Mail } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { type ReactNode, Suspense } from "react";
+import { Suspense } from "react";
 import { HeaderRunNow } from "@/components/header-run-now";
 import { Panel } from "@/components/kit";
 import { WeekBrief } from "@/components/week-brief";
 import { RunStatus } from "@/components/run-status";
 import { docDestinations, draftDestinations } from "@/components/saved-to";
 import { DataSummary } from "@/components/data-summary";
+import { ReviewTape } from "@/components/review-tape";
 import { StagePreview } from "@/components/stage-preview";
-import { StageList, type WeekStep } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
 import { formatDateTimeIst } from "@/lib/format";
 import { isAdmin } from "@/lib/auth/session";
 import { getDashboardRuns, getRunOverview } from "@/lib/queries/dashboard";
 import { runOutputs } from "@/lib/queries/runs";
 import type { RunStateName } from "@/lib/ui/status";
+import { cn } from "@/lib/utils";
 
 export default function DashboardPage() {
   return (
@@ -30,100 +31,62 @@ const fmtDuration = (ms: number) => {
   return s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s` : `${s}s`;
 };
 
-const secondaryLink =
-  "inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold text-agent-deep ring-1 ring-indigo-200 transition-colors hover:bg-indigo-50";
-
-/** Two columns: what the app does and the main action on the left; the agent team, by stage, on the right. */
-function Hero({
-  title,
-  subtitle,
-  steps,
-  actions,
-  footnote,
-  teamLabel = "The agent team",
-}: {
-  title: string;
-  subtitle: string;
-  /** The run's stages, or "preview" for the looping visitor animation. */
-  steps: WeekStep[] | "preview";
-  actions: ReactNode;
-  footnote?: ReactNode;
-  teamLabel?: string;
-}) {
-  return (
-    <section className="grid items-center gap-10 pt-6 sm:pt-10 lg:grid-cols-[1.1fr_1fr]">
-      <div>
-        <p className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-agent-deep">
-          <span aria-hidden className="size-1.5 rounded-full bg-agent animate-pulse-dot" />
-          AI agents · every Monday, 09:00 IST
-        </p>
-        <h1 className="mt-4 font-heading text-4xl font-bold tracking-tight text-ink sm:text-5xl">{title}</h1>
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">{subtitle}</p>
-        <div className="mt-7 flex flex-wrap items-center gap-3">{actions}</div>
-        {footnote}
-        <Suspense fallback={null}>
-          <DataSummary />
-        </Suspense>
-      </div>
-      <div className="rounded-[22px] bg-white p-4 shadow-raised ring-1 ring-black/[0.04] sm:p-5">
-        <p className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
-          {teamLabel}
-        </p>
-        {steps === "preview" ? <StagePreview /> : <StageList steps={steps} />}
-      </div>
-    </section>
-  );
-}
-
 const OUTPUTS = [
-  {
-    icon: FileText,
-    title: "Weekly pulse",
-    text: "Top 3 themes, 3 real user quotes and 3 action ideas, in under 250 words.",
-  },
-  {
-    icon: Lightbulb,
-    title: "Fee explainer",
-    text: "The fee users misunderstand most, in up to 6 facts backed by 2 official sources.",
-  },
-  {
-    icon: Mail,
-    title: "Team update",
-    text: "A Google Doc entry and an email draft, saved only after approval.",
-  },
+  { title: "A weekly pulse", text: "The top 3 issues, three real quotes, and three things to do next, in under 250 words." },
+  { title: "A fee explainer", text: "The charge users misread most, in up to six facts from Groww's own pages." },
+  { title: "Saved after approval", text: "A Google Doc entry and an email draft, written only once a person approves." },
 ];
 
-/** Visitors see the steps and Run now; the results appear at the end of the run they start. */
+/** Visitors: the review tape, what the app does, the desk at work, and Run now. Results come after a run. */
 function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
   return (
-    <div className="space-y-12 pb-6">
-      <Hero
-        title="Groww Weekly Pulse"
-        subtitle="Read Groww app reviews, spot the top issues, explain the most confusing fee, and draft the weekly team update."
-        steps="preview"
-        actions={
-          <>
+    <div className="pb-10">
+      <div className="-mx-4 -mt-8 sm:-mx-8">
+        <Suspense fallback={<div className="h-11 border-y border-line" />}>
+          <ReviewTape />
+        </Suspense>
+      </div>
+
+      <section className="grid gap-12 pt-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:pt-20">
+        <div>
+          <h1 className="font-heading text-[clamp(2.4rem,5vw,4.1rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink">
+            Every Monday, a desk of AI agents reads Groww&rsquo;s reviews and writes the product update.
+          </h1>
+          <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-slate-700">
+            They sort thousands of app-store reviews, find what&rsquo;s going wrong, explain the fee users misread most, and wait for a person to
+            approve before anything is saved.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-6">
             {hasRun ? (
               <Suspense fallback={null}>
                 <HeaderRunNow large />
               </Suspense>
             ) : (
-              <span className="text-sm text-slate-600">First run {appConfig.schedule.label}</span>
+              <span className="text-sm text-slate-600">The first run is {appConfig.schedule.label}.</span>
             )}
-            <Link href="/about" className={secondaryLink}>
+            <Link href="/about" className="text-[15px] font-semibold text-ink underline decoration-line decoration-2 underline-offset-[6px] hover:decoration-ink">
               How it works
             </Link>
-          </>
-        }
-      />
-      <section aria-label="What you get" className="grid gap-4 sm:grid-cols-3">
-        {OUTPUTS.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="rounded-[22px] bg-white p-5 shadow-card ring-1 ring-black/[0.04]">
-            <span className="grid size-10 place-items-center rounded-full bg-emerald-50 text-emerald-deep">
-              <Icon className="size-5" aria-hidden />
-            </span>
-            <p className="mt-3 font-heading text-base font-semibold text-ink">{title}</p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600">{text}</p>
+          </div>
+          <Suspense fallback={null}>
+            <DataSummary />
+          </Suspense>
+        </div>
+
+        <div>
+          <h2 className="font-heading text-lg font-bold text-ink">The desk</h2>
+          <p className="mt-1 text-sm text-slate-600">Who does what in a run, in order.</p>
+          <div className="mt-5 border-t-2 border-ink">
+            <StagePreview />
+          </div>
+        </div>
+      </section>
+
+      <section aria-label="What a run produces" className="mt-20 grid border-t border-line sm:grid-cols-3">
+        {OUTPUTS.map(({ title, text }, i) => (
+          <div key={title} className={cn("py-6 sm:px-6", i > 0 && "border-t border-line sm:border-t-0 sm:border-l", i === 0 && "sm:pl-0")}>
+            <h3 className="font-heading text-base font-bold text-ink">{title}</h3>
+            <p className="mt-2 max-w-[38ch] text-[15px] leading-relaxed text-slate-600">{text}</p>
           </div>
         ))}
       </section>
@@ -188,14 +151,14 @@ async function Dashboard() {
         <div className="flex items-center gap-2">
           <Link
             href={`/runs/${run.id}`}
-            className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-black/[0.04] hover:text-ink"
+            className="rounded px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-black/[0.04] hover:text-ink"
           >
             See the run
           </Link>
           {waiting ? (
             <Link
               href={`/runs/${run.id}/approve`}
-              className="inline-flex items-center gap-2 rounded-full bg-gate px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400"
+              className="inline-flex items-center gap-2 rounded bg-gate px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400"
             >
               Review &amp; approve <ArrowRight className="size-4" aria-hidden />
             </Link>

@@ -72,7 +72,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
                 </span>
                 <Stars rating={q.rating} />
               </div>
-              <p className="text-sm italic leading-relaxed text-slate-700">&ldquo;{q.text}&rdquo;</p>
+              <p className="font-voice text-base leading-relaxed text-ink">&ldquo;{q.text}&rdquo;</p>
             </li>
           ))}
         </ul>

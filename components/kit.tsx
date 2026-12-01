@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 export function Panel({ className, children, as: Tag = "section", ...rest }: { className?: string; children: ReactNode; as?: "section" | "div" | "article" } & React.HTMLAttributes<HTMLElement>) {
   return (
-    <Tag className={cn("rounded-[22px] bg-white shadow-card ring-1 ring-black/[0.04]", className)} {...rest}>
+    <Tag className={cn("rounded-md bg-white shadow-card ring-1 ring-black/[0.04]", className)} {...rest}>
       {children}
     </Tag>
   );
@@ -35,7 +35,7 @@ export function Pill({ tone = "slate", dot, pulse, mono, className, children }: 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ring-inset",
+        "inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-semibold tracking-wide ring-1 ring-inset",
         mono && "font-mono font-medium",
         pillTone[tone],
         className,

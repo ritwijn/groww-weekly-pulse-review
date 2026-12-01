@@ -193,7 +193,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-20 text-xs font-semibold text-slate-500">Recipients</span>
                 {emailPayload.to.map((t) => (
-                  <span key={t} className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-xs text-slate-700">
+                  <span key={t} className="rounded bg-slate-100 px-2.5 py-0.5 font-mono text-xs text-slate-700">
                     {t}
                   </span>
                 ))}

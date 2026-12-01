@@ -41,7 +41,7 @@ async function RunList() {
   const admin = await isAdmin();
   const runs = await listRuns(50, { visitor: !admin });
   if (runs.length === 0) {
-    return <p className="mt-10 rounded-[22px] bg-white p-10 text-center text-sm text-slate-600 shadow-card ring-1 ring-black/[0.04]">No runs yet. The first one starts {appConfig.schedule.label}.</p>;
+    return <p className="mt-10 rounded-md bg-white p-10 text-center text-sm text-slate-600 shadow-card ring-1 ring-black/[0.04]">No runs yet. The first one starts {appConfig.schedule.label}.</p>;
   }
   return (
     <ol className="mt-10 space-y-3">
@@ -49,11 +49,11 @@ async function RunList() {
         const status = statusOf(r.state);
         const playable = Boolean(r.feeName) && (r.state === "COMPLETED" || r.state === "AWAITING_APPROVAL");
         return (
-          <li key={r.id} className="flex flex-wrap items-center gap-4 rounded-[22px] bg-white p-4 pl-6 shadow-card ring-1 ring-black/[0.04] transition hover:shadow-raised">
+          <li key={r.id} className="flex flex-wrap items-center gap-4 rounded-md bg-white p-4 pl-6 shadow-card ring-1 ring-black/[0.04] transition hover:shadow-raised">
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2">
                 <span className="font-heading text-base font-semibold text-ink">{formatDateTimeIst(r.startedAt)}</span>
-                <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", status.cls)}>{status.label}</span>
+                <span className={cn("rounded px-2.5 py-0.5 text-xs font-semibold", status.cls)}>{status.label}</span>
                 {admin && r.trigger !== "cron" && <span className="text-xs text-slate-500">{r.trigger === "local" ? "Local test" : "Manual"}</span>}
               </p>
               <p className="mt-1 truncate text-sm text-slate-600">
@@ -62,11 +62,11 @@ async function RunList() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <Link href={`/runs/${r.id}`} className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-black/[0.04] hover:text-ink">
+              <Link href={`/runs/${r.id}`} className="rounded px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-black/[0.04] hover:text-ink">
                 Details
               </Link>
               {playable && (
-                <Link href={`/runs/${r.id}?play=${r.id.slice(0, 8)}`} className="inline-flex items-center gap-1.5 rounded-full bg-emerald-brand px-4 py-2 text-sm font-semibold text-ink shadow-sm hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)]">
+                <Link href={`/runs/${r.id}?play=${r.id.slice(0, 8)}`} className="inline-flex items-center gap-1.5 rounded bg-ink px-4 py-2 text-sm font-semibold text-white  hover:bg-[#24315a]">
                   <Play className="size-4" aria-hidden /> Watch
                 </Link>
               )}

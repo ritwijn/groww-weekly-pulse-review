@@ -151,13 +151,13 @@ export function LiveWorkflow({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4 rounded-[28px] bg-white p-2 pr-4 shadow-card ring-1 ring-black/[0.04] sm:rounded-full">
+      <div className="flex flex-wrap items-center gap-4 rounded-md bg-white p-2 pr-4 shadow-card ring-1 ring-black/[0.04] ">
         <button
           type="button"
           onClick={togglePlay}
           disabled={active || events.length === 0}
           aria-label={isPlaying ? "Pause" : "Play the run"}
-          className="grid size-11 place-items-center rounded-full bg-emerald-brand text-ink shadow-sm transition hover:shadow-[0_0_0_3px_rgba(0,208,156,0.2)] disabled:opacity-40"
+          className="grid size-11 place-items-center rounded-full bg-ink text-white  transition hover:bg-[#24315a] disabled:opacity-40"
         >
           {isPlaying ? (
             <Pause className="size-5" aria-hidden />
@@ -167,7 +167,7 @@ export function LiveWorkflow({
             <Play className="size-5" aria-hidden />
           )}
         </button>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
+        <span className="inline-flex items-center gap-1.5 rounded bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
           <span aria-hidden className={cn("size-2 rounded-full", active ? "bg-red-500 animate-pulse-dot" : replaying ? "bg-agent animate-pulse-dot" : "bg-slate-400")} />
           {active ? "LIVE" : atGate ? "WAITING FOR APPROVAL" : replaying ? "RUNNING" : "RUN COMPLETE"}
         </span>
@@ -195,7 +195,7 @@ export function LiveWorkflow({
               type="button"
               onClick={() => setSpeed(s)}
               aria-pressed={speed === s}
-              className={cn("rounded-full px-2.5 py-1 font-semibold", speed === s ? "bg-white text-ink shadow-sm" : "text-slate-500")}
+              className={cn("rounded px-2.5 py-1 font-semibold", speed === s ? "bg-white text-ink shadow-sm" : "text-slate-500")}
             >
               {s}×
             </button>
@@ -251,7 +251,7 @@ function NodeCard({ id, states, models, onOpen }: { id: string; states: Record<s
           />
           {node.label}
         </p>
-        <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset transition-colors duration-300", pill.cls)}>
+        <span className={cn("inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset transition-colors duration-300", pill.cls)}>
           {s.status === "done" && <Check className="pop-in size-3" aria-hidden />}
           {pill.text}
         </span>
@@ -336,7 +336,7 @@ function Topology({
   const branchReady = (last: string): LinkState => (st(last) === "done" ? "done" : st(last) === "failed" ? "failed" : "idle");
 
   return (
-    <section aria-label="Agent graph" className="rounded-[22px] bg-white ring-1 ring-black/[0.04] p-6 shadow-card">
+    <section aria-label="Agent graph" className="rounded-md bg-white ring-1 ring-black/[0.04] p-6 shadow-card">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 font-heading text-lg font-semibold text-ink">
@@ -409,7 +409,7 @@ function Topology({
               </div>
             </div>
             {approveHref && gate.status === "waiting" && (
-              <Link href={approveHref} onClick={(e) => e.stopPropagation()} className="rounded-full bg-emerald-brand px-3 py-1.5 text-xs font-semibold text-ink shadow-sm">
+              <Link href={approveHref} onClick={(e) => e.stopPropagation()} className="rounded bg-ink px-3 py-1.5 text-xs font-semibold text-white ">
                 Review &amp; approve
               </Link>
             )}
@@ -441,7 +441,7 @@ function NodeDrawer({ nodeId, events, state, model, onClose }: { nodeId: string;
             <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">{node.kind}</p>
             <h2 className="font-heading text-xl font-semibold text-ink">{node.label}</h2>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", statusPill[s.status].cls)}>{statusPill[s.status].text}</span>
+              <span className={cn("rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", statusPill[s.status].cls)}>{statusPill[s.status].text}</span>
               {model && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">{model}</span>}
               {s.tokens ? <span className="font-mono">{s.tokens.toLocaleString("en-IN")} tokens</span> : null}
               {s.durationMs ? <span className="font-mono">{Math.round(s.durationMs / 1000)} s</span> : null}
@@ -532,7 +532,7 @@ export function Timeline({ events, defaultOpen = true }: { events: LiveEvent[]; 
   const hidden = showAll ? 0 : Math.max(0, events.length - TIMELINE_PREVIEW);
   const shown = (hidden ? events.slice(-TIMELINE_PREVIEW) : events).slice().reverse();
   return (
-    <section aria-label="Timeline" className="rounded-[22px] bg-white ring-1 ring-black/[0.04] shadow-card">
+    <section aria-label="Timeline" className="rounded-md bg-white ring-1 ring-black/[0.04] shadow-card">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -541,7 +541,7 @@ export function Timeline({ events, defaultOpen = true }: { events: LiveEvent[]; 
       >
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
           Event timeline
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">{events.length} events</span>
+          <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">{events.length} events</span>
         </h3>
         <span className="flex items-center gap-3 text-xs font-semibold text-agent-deep">
           {open && <span className="hidden font-mono text-[11px] font-normal text-slate-500 sm:inline">newest first · expand a row for the payload</span>}

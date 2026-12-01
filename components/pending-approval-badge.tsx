@@ -7,7 +7,7 @@ export async function PendingApprovalBadge() {
   const n = await pendingApprovalCount();
   if (n === 0) return null;
   return (
-    <span className="rounded-full bg-gate px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
+    <span className="rounded bg-gate px-1.5 py-0.5 text-[10px] font-bold text-amber-950">
       {n} pending
     </span>
   );

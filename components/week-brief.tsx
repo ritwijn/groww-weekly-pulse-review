@@ -49,7 +49,7 @@ export function WeekBrief({
               return (
                 <li key={id} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-4">
                   <span
-                    className="font-heading text-[2.6rem] font-extrabold leading-none tabular-nums"
+                    className="font-figure text-[3rem] leading-none"
                     style={{ color }}
                   >
                     {i + 1}
@@ -63,7 +63,7 @@ export function WeekBrief({
                     </p>
                     {quote && (
                       <blockquote className="mt-4 border-l-[3px] pl-4" style={{ borderColor: color }}>
-                        <p className="text-[15px] leading-relaxed text-ink">“{quote.text}”</p>
+                        <p className="font-voice text-[1.15rem] leading-relaxed text-ink">“{quote.text}”</p>
                         {quote.rating != null && (
                           <footer className="mt-1.5 text-xs text-slate-500">
                             <span
@@ -105,7 +105,7 @@ export function WeekBrief({
 
         <aside
           aria-label="Fee explainer"
-          className="h-fit rounded-[22px] bg-white p-6 shadow-card ring-1 ring-black/[0.04] lg:sticky lg:top-24"
+          className="h-fit border-t-2 border-ink bg-white p-6 shadow-card lg:sticky lg:top-24"
         >
           <h2 className="font-heading text-sm font-semibold text-slate-500">The fee users misread</h2>
           <div className="mt-3">

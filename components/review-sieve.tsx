@@ -146,14 +146,14 @@ export function ReviewSieve({
 
   return (
     <div className={cn("space-y-8", className)}>
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[22px] bg-line shadow-card ring-1 ring-black/[0.04] lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px border-y-2 border-ink bg-line lg:grid-cols-4">
         {stats.map((st) => (
-          <div key={st.label} className="bg-white p-5 sm:p-6">
+          <div key={st.label} className="bg-canvas px-1 py-5 sm:px-5 sm:first:pl-0">
             <dt className="flex items-center gap-2 text-sm font-medium text-slate-600">
-              <span aria-hidden className="size-2.5 rounded-full" style={{ background: st.color }} />
+              <span aria-hidden className="size-2.5" style={{ background: st.color }} />
               {st.label}
             </dt>
-            <dd className="mt-2 font-heading text-[2.4rem] font-extrabold leading-none tracking-tight tabular-nums text-ink">
+            <dd className="mt-2 font-figure text-[2.9rem] leading-none text-ink">
               {st.value}
             </dd>
             <dd className="mt-2 text-xs leading-snug text-slate-500">{st.note}</dd>
@@ -187,12 +187,12 @@ export function ReviewSieve({
           <div
             role="img"
             aria-label={`${n(total)} reviews: ${all.map((g) => `${n(g.count)} ${g.label}`).join(", ")}`}
-            className="sieve mt-5 grid grid-cols-[repeat(40,minmax(0,1fr))] gap-[3px] sm:grid-cols-[repeat(50,minmax(0,1fr))]"
+            className="sieve mt-5 grid grid-cols-[repeat(40,minmax(0,1fr))] gap-[2px] sm:grid-cols-[repeat(50,minmax(0,1fr))]"
           >
             {dots.map((c, i) => (
               <span
                 key={i}
-                className="sieve-dot aspect-square rounded-full"
+                className="sieve-dot aspect-square rounded-[1px]"
                 style={{ background: c, animationDelay: `${Math.min(i, 999) * 1.1}ms` }}
               />
             ))}
@@ -208,11 +208,11 @@ export function ReviewSieve({
                 <li key={g.key} className="flex items-baseline gap-2.5">
                   <span
                     aria-hidden
-                    className="size-2.5 shrink-0 translate-y-[-1px] rounded-full"
+                    className="size-2.5 shrink-0 translate-y-[-1px]"
                     style={{ background: g.color }}
                   />
                   <span className="min-w-0 flex-1 text-slate-700">{g.label}</span>
-                  <span className="font-heading font-semibold tabular-nums text-ink">{n(g.count)}</span>
+                  <span className="font-figure text-base text-ink">{n(g.count)}</span>
                 </li>
               ))}
             </ul>
@@ -224,13 +224,13 @@ export function ReviewSieve({
                 <li key={g.key} className="flex items-baseline gap-2.5">
                   <span
                     aria-hidden
-                    className="size-2.5 shrink-0 translate-y-[-1px] rounded-full ring-1 ring-slate-300"
+                    className="size-2.5 shrink-0 translate-y-[-1px] ring-1 ring-slate-300"
                     style={{ background: g.color }}
                   />
                   <span className="min-w-0 flex-1 text-slate-700">
                     {g.label} <span className="text-slate-400">({g.note})</span>
                   </span>
-                  <span className="font-heading font-semibold tabular-nums text-ink">{n(g.count)}</span>
+                  <span className="font-figure text-base text-ink">{n(g.count)}</span>
                 </li>
               ))}
             </ul>

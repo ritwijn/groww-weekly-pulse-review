@@ -18,7 +18,7 @@ const allLinks = [
 const linksFor = (admin: boolean) => allLinks.filter((l) => admin || !l.adminOnly);
 
 const base =
-  "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-1 py-[1.15rem] text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function isActive(href: string, pathname: string) {
   if (href === "/") return pathname === "/";
@@ -32,7 +32,7 @@ export function NavLinks({ badge, admin = false }: { badge?: ReactNode; admin?: 
   const links = linksFor(admin);
   return (
     <nav aria-label="Main" className="hidden lg:block">
-      <ul className="flex items-center gap-0.5">
+      <ul className="flex items-center gap-6">
         {links.map((l) => {
           const active = isActive(l.href, pathname);
           return (
@@ -40,7 +40,7 @@ export function NavLinks({ badge, admin = false }: { badge?: ReactNode; admin?: 
               <Link
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={cn(base, active ? "bg-emerald-50 text-emerald-900" : "text-slate-600 hover:bg-black/[0.04] hover:text-ink")}
+                className={cn(base, active ? "border-ink text-ink" : "border-transparent text-slate-600 hover:text-ink")}
               >
                 {l.label}
                 {l.badge && badge}
@@ -58,10 +58,10 @@ export function StaticNavLinks({ admin = false }: { admin?: boolean }) {
   const links = linksFor(admin);
   return (
     <nav aria-label="Main" className="hidden lg:block">
-      <ul className="flex items-center gap-0.5">
+      <ul className="flex items-center gap-6">
         {links.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} className={cn(base, "text-slate-600 hover:bg-slate-100 hover:text-ink")}>
+            <Link href={l.href} className={cn(base, "border-transparent text-slate-600 hover:text-ink")}>
               {l.label}
             </Link>
           </li>
