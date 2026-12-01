@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { ExplainerView } from "@/components/explainer-view";
 import { MetricCard, Panel, Pill, ShareBar } from "@/components/kit";
-import { AnalysisSummary } from "@/components/analysis-summary";
+import { ReviewSieve } from "@/components/review-sieve";
+import { WeekBrief } from "@/components/week-brief";
 import { ApprovalDemo } from "@/components/approval-demo";
 import { PlaybackStage } from "@/components/playback-stage";
 import { PulseView } from "@/components/pulse-view";
@@ -73,19 +74,9 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     ) : undefined;
     const results =
       insights && pulse && explainer && overview ? (
-        <section aria-label="Results" className="space-y-4">
-          <h2 className="font-heading text-2xl font-semibold text-ink">Results</h2>
-          <AnalysisSummary insights={insights} />
-          <div className="grid gap-6 xl:grid-cols-12">
-            <Panel className="p-6 xl:col-span-7">
-              <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Weekly Product Pulse · Week of {insights.run_date}</h3>
-              <PulseView insights={insights} draft={pulse.draft} markdown={pulse.markdown} quotes={overview.quotes} />
-            </Panel>
-            <Panel className="h-fit p-6 xl:col-span-5">
-              <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Fee explainer</h3>
-              <ExplainerView explainer={explainer.explainer} />
-            </Panel>
-          </div>
+        <section aria-label="Results" className="space-y-10 border-t border-line pt-10">
+          <p className="text-sm font-semibold text-emerald-deep">Results for the week of {insights.run_date}</p>
+          <WeekBrief insights={insights} pulse={pulse} explainer={explainer} quotes={overview.quotes} headingLevel="h2" />
           <p className="text-sm">
             <Link href={`/runs/${id}`} className="font-medium text-agent-deep underline underline-offset-4">
               See the full trace
@@ -163,7 +154,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
             <p className="text-sm text-muted-foreground">Insights appear once the analysis finishes.</p>
           ) : (
             <>
-              <AnalysisSummary insights={insights} />
+              <ReviewSieve insights={insights} compact />
               <Table>
                 <TableHeader>
                   <TableRow>

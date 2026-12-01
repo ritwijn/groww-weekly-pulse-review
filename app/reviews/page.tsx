@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { Panel, PageTitle, Pill, ShareBar, type PillTone } from "@/components/kit";
 import { reviewCounts } from "@/lib/ui/review-counts";
-import { AnalysisSummary } from "@/components/analysis-summary";
+import { ReviewSieve } from "@/components/review-sieve";
 import { appConfig } from "@/config/app";
 import { loadArtifact } from "@/lib/analysis/run-data";
 import { db } from "@/lib/db";
@@ -111,7 +111,11 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
 
   return (
     <div className="space-y-6">
-      {insights && <AnalysisSummary insights={insights} />}
+      {insights && (
+        <Panel className="p-6">
+          <ReviewSieve insights={insights} compact />
+        </Panel>
+      )}
       <Panel className="p-5">
         <form method="get" action="/reviews" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <label className="grid gap-1.5 text-xs font-medium text-slate-700">

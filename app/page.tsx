@@ -1,25 +1,20 @@
-import { ArrowRight, FileText, Lightbulb, Mail } from "lucide-react";
+import { ArrowRight, Check, FileText, Lightbulb, Mail } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { type ReactNode, Suspense } from "react";
-import { CopyButton, DownloadButton } from "@/components/copy-button";
-import { ExplainerView } from "@/components/explainer-view";
 import { HeaderRunNow } from "@/components/header-run-now";
-import { Panel, Pill } from "@/components/kit";
-import { PulseView } from "@/components/pulse-view";
-import { AnalysisSummary } from "@/components/analysis-summary";
+import { Panel } from "@/components/kit";
+import { WeekBrief } from "@/components/week-brief";
 import { RunStatus } from "@/components/run-status";
-import { docDestinations, draftDestinations, SavedTo } from "@/components/saved-to";
+import { docDestinations, draftDestinations } from "@/components/saved-to";
 import { DataSummary } from "@/components/data-summary";
 import { StagePreview } from "@/components/stage-preview";
-import { STEP_TITLES, StageList, type WeekStep } from "@/components/week-steps";
+import { StageList, type WeekStep } from "@/components/week-steps";
 import { appConfig } from "@/config/app";
-import { formatDateTimeIst, formatNumber } from "@/lib/format";
+import { formatDateTimeIst } from "@/lib/format";
 import { isAdmin } from "@/lib/auth/session";
 import { getDashboardRuns, getRunOverview } from "@/lib/queries/dashboard";
 import { runOutputs } from "@/lib/queries/runs";
-import { countWords } from "@/lib/render/markdown";
-import { reviewCounts } from "@/lib/ui/review-counts";
 import type { RunStateName } from "@/lib/ui/status";
 
 export default function DashboardPage() {
@@ -71,7 +66,9 @@ function Hero({
         </Suspense>
       </div>
       <div className="rounded-[22px] bg-white p-4 shadow-raised ring-1 ring-black/[0.04] sm:p-5">
-        <p className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">{teamLabel}</p>
+        <p className="px-3 pt-1 pb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
+          {teamLabel}
+        </p>
         {steps === "preview" ? <StagePreview /> : <StageList steps={steps} />}
       </div>
     </section>
@@ -161,175 +158,101 @@ async function Dashboard() {
   const outputs = shown ? await runOutputs(shown.run.id) : { doc: null, draft: null };
   const saved = [...docDestinations(outputs.doc), ...draftDestinations(outputs.draft)];
   const state = run.state as RunStateName;
-  const steps = weekSteps(state, latest, shown);
   const failed = state === "FAILED" || state === "NEEDS_ATTENTION";
 
+  const ins = shown?.insights;
+  const pulse = shown?.pulse;
+  const weekLabel = ins
+    ? new Date(`${ins.run_date}T00:00:00Z`).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      })
+    : null;
+  const savedPhrase: Record<string, string> = {
+    "Pulse Log": "the Pulse Log",
+    "Google Doc": "the Google Doc",
+    "Email draft": "an email draft",
+    Gmail: "Gmail drafts",
+  };
+
   return (
-    <div className="space-y-10">
-      <Hero
-        title="This week’s pulse"
-        subtitle="Groww reviews turned into top issues, a fee explainer, and the weekly team update."
-        steps={steps}
-        actions={
-          <>
-            {waiting ? (
-              <Link
-                href={`/runs/${run.id}/approve`}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-gate px-6 text-[15px] font-semibold text-amber-950 hover:bg-amber-400"
-              >
-                Review &amp; approve <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            ) : (
-              <Suspense fallback={null}>
-                <HeaderRunNow large />
-              </Suspense>
-            )}
-            <Link href={`/runs/${run.id}`} className={secondaryLink}>
-              See how the agents worked
+    <div className="space-y-14 pb-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-5">
+        <p className="max-w-2xl text-sm text-slate-600">
+          {weekLabel && <span className="font-semibold text-ink">Week of {weekLabel}. </span>}
+          The last run started {formatDateTimeIst(run.startedAt)}, took {fmtDuration(latest.workMs)} and cost
+          ${latest.usage.costUsd.toFixed(2)}.
+        </p>
+        <div className="flex items-center gap-2">
+          <Link
+            href={`/runs/${run.id}`}
+            className="rounded-full px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-black/[0.04] hover:text-ink"
+          >
+            See the run
+          </Link>
+          {waiting ? (
+            <Link
+              href={`/runs/${run.id}/approve`}
+              className="inline-flex items-center gap-2 rounded-full bg-gate px-5 py-2 text-sm font-semibold text-amber-950 hover:bg-amber-400"
+            >
+              Review &amp; approve <ArrowRight className="size-4" aria-hidden />
             </Link>
-          </>
-        }
-        footnote={
-          <>
-            {failed && (
-              <div className="mx-auto mt-5 max-w-2xl text-left">
-                <RunStatus
-                  state={state}
-                  error={run.error}
-                  doc={latest.proposals.doc?.status}
-                  email={latest.proposals.email?.status}
-                  trigger={run.trigger}
-                />
-              </div>
-            )}
-            <p className="mt-4 font-mono text-[11px] text-slate-500">
-              Last run {formatDateTimeIst(run.startedAt)} · {fmtDuration(latest.workMs)} · $
-              {latest.usage.costUsd.toFixed(2)}
-            </p>
-          </>
-        }
-      />
-
-      {shown?.insights && <AnalysisSummary insights={shown.insights} />}
-
-      {saved.length > 0 && <SavedTo title={`Saved for the week of ${shown?.insights?.run_date ?? ""}`} destinations={saved} />}
-
-      {shown?.insights && shown.pulse && shown.explainer ? (
-        <div className="grid gap-6 xl:grid-cols-12">
-          <Panel className="p-6 xl:col-span-7">
-            <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="flex flex-wrap items-center gap-3 font-heading text-2xl font-semibold text-ink">
-                  <FileText className="size-6 text-emerald-deep" aria-hidden />
-                  Weekly Product Pulse
-                  <Pill tone="emerald">Week of {shown.insights.run_date}</Pill>
-                </h2>
-                {shown.run.id !== run.id && (
-                  <p className="mt-1 text-sm text-slate-600">
-                    From the run on {formatDateTimeIst(shown.run.startedAt)}
-                  </p>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <CopyButton text={shown.pulse.markdown} label="Copy .md" done="Pulse copied" />
-                <DownloadButton
-                  text={shown.pulse.markdown}
-                  filename={`weekly-pulse-${shown.insights.run_date}.md`}
-                  label="Download"
-                />
-              </div>
-            </div>
-            <PulseView
-              insights={shown.insights}
-              draft={shown.pulse.draft}
-              markdown={shown.pulse.markdown}
-              quotes={shown.quotes}
-            />
-          </Panel>
-
-          <Panel className="h-fit p-6 xl:col-span-5">
-            <div className="mb-4 flex items-center justify-between gap-2">
-              <span className="flex items-center gap-2">
-                <Lightbulb className="size-5 text-agent" aria-hidden />
-                <Pill tone="indigo">Fee explainer</Pill>
-              </span>
-              <span className="font-mono text-[11px] text-slate-500">
-                {shown.explainer.explainer.bullets.length} bullets
-              </span>
-            </div>
-            <ExplainerView explainer={shown.explainer.explainer} />
-            <div className="mt-5 flex justify-end">
-              <CopyButton
-                text={shown.explainer.markdown}
-                label="Copy snippet for support"
-                done="Support snippet copied"
-                variant="indigo"
-              />
-            </div>
-          </Panel>
+          ) : (
+            <Suspense fallback={null}>
+              <HeaderRunNow />
+            </Suspense>
+          )}
         </div>
+      </header>
+
+      {failed && (
+        <RunStatus
+          state={state}
+          error={run.error}
+          doc={latest.proposals.doc?.status}
+          email={latest.proposals.email?.status}
+          trigger={run.trigger}
+        />
+      )}
+
+      {ins && pulse && shown?.explainer ? (
+        <>
+          <WeekBrief insights={ins} pulse={pulse} explainer={shown.explainer} quotes={shown.quotes} />
+
+          {saved.length > 0 && (
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-t border-line pt-6 text-sm text-slate-600">
+              <Check className="size-4 text-emerald-deep" aria-hidden />
+              This week&rsquo;s update was saved to
+              {saved.map((d, i) => (
+                <span key={d.label}>
+                  {d.href.startsWith("http") ? (
+                    <a
+                      href={d.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-ink underline decoration-emerald-deep/40 underline-offset-4 hover:decoration-emerald-deep"
+                    >
+                      {savedPhrase[d.label] ?? d.label}
+                    </a>
+                  ) : (
+                    <Link
+                      href={d.href}
+                      className="font-semibold text-ink underline decoration-emerald-deep/40 underline-offset-4 hover:decoration-emerald-deep"
+                    >
+                      {savedPhrase[d.label] ?? d.label}
+                    </Link>
+                  )}
+                  {i < saved.length - 2 ? "," : i === saved.length - 2 ? " and" : "."}
+                </span>
+              ))}
+            </p>
+          )}
+        </>
       ) : (
-        <Panel className="p-10 text-center text-sm text-slate-600">
-          The first pulse appears once a run finishes its analysis.
-        </Panel>
+        <p className="text-slate-600">The first pulse appears once a run finishes its analysis.</p>
       )}
     </div>
   );
-}
-
-type Overview = NonNullable<Awaited<ReturnType<typeof getRunOverview>>>;
-
-const ORDER: Partial<Record<RunStateName, number>> = {
-  QUEUED: 0,
-  COLLECTING: 0,
-  ANALYZING: 1,
-  WRITING: 2,
-  REVIEWING: 2,
-  PUBLISHING: 2,
-  AWAITING_APPROVAL: 3,
-  COMPLETED: 4,
-};
-
-/** Four plain steps for the latest run; details come from the latest run that produced outputs. */
-function weekSteps(state: RunStateName, latest: Overview, shown: Overview | null): WeekStep[] {
-  const failed = state === "FAILED" || state === "NEEDS_ATTENTION";
-  // Where a failed run stopped: the step after the last artifact it produced.
-  const at = failed
-    ? latest.pulse
-      ? 3
-      : latest.insights
-        ? 2
-        : latest.run.reviewCount
-          ? 1
-          : 0
-    : (ORDER[state] ?? 0);
-  const ins = shown?.insights;
-  const doc = shown?.proposals.doc?.status;
-  const email = shown?.proposals.email?.status;
-  const detail = [
-    ins ? `${formatNumber(ins.review_count)} reviews, both stores` : "Play Store and App Store",
-    ins
-      ? `Top 3 of ${ins.themes.filter((t) => t.kind !== "other").length} themes · ${reviewCounts(ins).short}`
-      : "Up to 5 themes, top 3 ranked",
-    shown?.pulse && shown.explainer
-      ? `${countWords(shown.pulse.markdown)}-word pulse · ${shown.explainer.explainer.bullets.length}-point fee note`
-      : "Pulse and fee explainer",
-    doc === "executed" && email === "executed" ? "Logged and drafted" : "Pulse Log and email draft",
-  ];
-  return STEP_TITLES.map((title, i) => ({
-    title,
-    detail: detail[i],
-    state:
-      i < at
-        ? "done"
-        : i === at
-          ? failed
-            ? "failed"
-            : state === "AWAITING_APPROVAL"
-              ? "waiting"
-              : state === "COMPLETED"
-                ? "done"
-                : "active"
-          : "todo",
-  }));
 }
