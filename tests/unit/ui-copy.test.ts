@@ -215,3 +215,13 @@ describe("review sieve", async () => {
     expect(g.themed[0].count).toBeCloseTo(450 * (1500 / 1456), 5);
   });
 });
+
+describe("approval fork", async () => {
+  const { decisionsFrom } = await import("@/components/workflow/graph-model");
+  const ev = (seq: number, payload: Record<string, unknown>) => ({ seq, agentId: "admin", type: "approval.decided", payload, createdAt: new Date(1_700_000_000_000 + seq).toISOString() });
+  it("uses the latest decision per action, so a retry after a failed call counts once", () => {
+    expect(decisionsFrom([ev(1, { action: "doc", decision: "approved" }), ev(2, { action: "email", decision: "rejected" })])).toEqual({ approved: ["doc"], rejected: ["email"] });
+    expect(decisionsFrom([ev(1, { action: "doc", decision: "approved" }), ev(2, { action: "doc", decision: "approved" })])).toEqual({ approved: ["doc"], rejected: [] });
+    expect(decisionsFrom([])).toEqual({ approved: [], rejected: [] });
+  });
+});

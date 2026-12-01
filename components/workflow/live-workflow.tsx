@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { APPROVAL_CONTINUE_EVENT, APPROVAL_GATE_EVENT, PLAYBACK_END_EVENT, PLAYBACK_STEP_EVENT } from "@/components/playback-events";
 import {
   AGENT_LABEL,
+  decisionsFrom,
   eventsFor,
   type LinkState,
   linkInto,
@@ -40,6 +41,7 @@ const linkStroke: Record<LinkState, string> = {
   done: "#00b386",
   gate: "#f59e0b",
   failed: "#ef4444",
+  stopped: "#16213d",
 };
 
 /**
@@ -203,7 +205,7 @@ export function LiveWorkflow({
         </div>
       </div>
 
-      <Topology states={states} models={models} approveHref={approveHref} onOpen={setOpenNode} />
+      <Topology states={states} models={models} approveHref={approveHref} onOpen={setOpenNode} decisions={decisionsFrom(visible)} />
       {!autoplay && <Timeline events={visible} />}
       {openNode && (
         <NodeDrawer nodeId={openNode} events={eventsFor(openNode, visible)} state={states[openNode]} model={models[openNode]} onClose={() => setOpenNode(null)} />
@@ -323,11 +325,14 @@ function Topology({
   models,
   approveHref,
   onOpen,
+  decisions,
 }: {
   states: Record<string, NodeState>;
   models: Record<string, string>;
   approveHref?: string;
   onOpen: (id: string) => void;
+  /** Which actions were approved or rejected so far, from the event log. */
+  decisions: { approved: string[]; rejected: string[] };
 }) {
   const st = (id: string) => states[id]?.status;
   const into = (id: string) => linkInto(st(id), id === "admin");
@@ -415,8 +420,50 @@ function Topology({
             )}
           </div>
         </button>
-        <VLink state={into("mcp-executor")} />
-        {card("mcp-executor")}
+      </div>
+
+      {/* After the gate the run forks: approved actions go to MCP; rejected ones stop with nothing written. */}
+      <div className="mx-auto max-w-3xl">
+        <Branch kind="fork" left={decisions.approved.length ? into("mcp-executor") : "idle"} right={decisions.rejected.length ? "stopped" : "idle"} />
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-semibold text-emerald-deep md:text-center">Approved</p>
+            <div className="md:hidden">
+              <VLink state={into("mcp-executor")} />
+            </div>
+            {card("mcp-executor")}
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-semibold text-slate-600 md:text-center">Rejected</p>
+            <div
+              className={cn(
+                "rounded-md border-2 p-3.5 transition-colors duration-300",
+                decisions.rejected.length ? "border-ink bg-white" : "border-dashed border-slate-200 bg-white/70",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <p className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <span aria-hidden className="size-2 bg-ink" />
+                  Nothing is written
+                </p>
+                <span
+                  className={cn(
+                    "shrink-0 rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset",
+                    decisions.rejected.length ? "bg-slate-900 text-white ring-slate-900" : "bg-slate-100 text-slate-500 ring-slate-200",
+                  )}
+                >
+                  {decisions.rejected.length ? "Stopped" : "Not taken"}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-500">End of the run</p>
+              <p className="mt-1.5 text-xs text-slate-600">
+                {decisions.rejected.length
+                  ? `${decisions.rejected.map((a) => (a === "doc" ? "Doc entry" : "Email draft")).join(" and ")} rejected. No MCP call is made for ${decisions.rejected.length > 1 ? "them" : "it"}.`
+                  : "A rejected action stops here: no doc entry, no draft, no MCP call."}
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );

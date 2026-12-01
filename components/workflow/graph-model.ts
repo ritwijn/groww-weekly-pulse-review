@@ -111,7 +111,7 @@ export const AGENT_LABEL: Record<string, string> = Object.fromEntries([
   ["orchestrator", "Orchestrator"],
 ]);
 
-export type LinkState = "idle" | "flow" | "done" | "gate" | "failed";
+export type LinkState = "idle" | "flow" | "done" | "gate" | "failed" | "stopped";
 
 /** Colour/animation of the connector leading into a node, from that node's status. */
 export function linkInto(status: NodeStatus | undefined, isGate = false): LinkState {
@@ -146,4 +146,12 @@ export function replayDelays(events: LiveEvent[], targetMs = 60_000): number[] {
   const total = capped.reduce((a, b) => a + b, 0) || 1;
   const scale = targetMs / total;
   return capped.map((g) => Math.max(25, Math.min(1_500, g * scale)));
+}
+
+/** The latest decision per action (doc, email), split into approved and rejected. */
+export function decisionsFrom(events: LiveEvent[]): { approved: string[]; rejected: string[] } {
+  const latest = new Map<string, string>();
+  for (const e of events) if (e.type === "approval.decided" && e.payload.action) latest.set(String(e.payload.action), String(e.payload.decision));
+  const pick = (d: string) => [...latest].filter(([, v]) => v === d).map(([k]) => k);
+  return { approved: pick("approved"), rejected: pick("rejected") };
 }
