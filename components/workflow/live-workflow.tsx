@@ -1,6 +1,24 @@
 "use client";
 
-import { Check, ChevronDown, Gavel, GitFork, Pause, Play, RotateCcw, X } from "lucide-react";
+import {
+  Ban,
+  ChevronDown,
+  ClipboardList,
+  Download,
+  FileText,
+  Pause,
+  PenLine,
+  Play,
+  Quote,
+  RotateCcw,
+  Save,
+  Search,
+  Shapes,
+  ShieldCheck,
+  Stamp,
+  Tags,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -14,8 +32,6 @@ import {
   AGENT_LABEL,
   decisionsFrom,
   eventsFor,
-  type LinkState,
-  linkInto,
   type LiveEvent,
   NODES,
   type NodeState,
@@ -23,6 +39,7 @@ import {
   type NodeStatus,
   replayDelays,
 } from "./graph-model";
+import { AgentGraph, AgentGraphList, type AgentGraphNode, type GraphStatus } from "./agent-graph";
 
 const POLL_MS = 1500;
 
@@ -32,21 +49,6 @@ const statusPill: Record<NodeStatus, { text: string; cls: string }> = {
   waiting: { text: "Waiting", cls: "bg-amber-50 text-amber-800 ring-amber-200" },
   done: { text: "Done", cls: "bg-emerald-50 text-emerald-800 ring-emerald-200" },
   failed: { text: "Failed", cls: "bg-red-50 text-red-700 ring-red-200" },
-};
-const cardBorder: Record<NodeStatus, string> = {
-  idle: "border-dashed border-slate-200 bg-white/70",
-  running: "border-agent node-running",
-  waiting: "border-gate",
-  done: "border-emerald-200",
-  failed: "border-red-400",
-};
-const linkStroke: Record<LinkState, string> = {
-  idle: "#cbd5e1",
-  flow: "#6366f1",
-  done: "#00b386",
-  gate: "#f59e0b",
-  failed: "#ef4444",
-  stopped: "#16213d",
 };
 
 /**
@@ -171,6 +173,16 @@ export function LiveWorkflow({
 
   const replaying = replayAt !== null && replayAt < events.length;
 
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const animateGraph = !reducedMotion;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4 rounded-md bg-white p-2 pr-4 shadow-card ring-1 ring-black/[0.04] ">
@@ -246,10 +258,10 @@ export function LiveWorkflow({
 
       <Topology
         states={states}
-        models={models}
         approveHref={approveHref}
         onOpen={setOpenNode}
         decisions={decisionsFrom(visible)}
+        animate={animateGraph}
       />
       {!autoplay && <Timeline events={visible} />}
       {openNode && (
@@ -279,362 +291,158 @@ function stepFor(states: Record<string, NodeState>, atGate: boolean): number {
 
 /* ---------- Topology ---------- */
 
-function NodeCard({
-  id,
-  states,
-  models,
-  onOpen,
-}: {
-  id: string;
-  states: Record<string, NodeState>;
-  models: Record<string, string>;
-  onOpen: (id: string) => void;
-}) {
-  const node = NODES.find((n) => n.id === id)!;
-  const s = states[id] ?? { status: "idle" as NodeStatus };
-  const pill = statusPill[s.status];
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(id)}
-      className={cn(
-        "relative w-full rounded-md border-2 bg-white p-3.5 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        cardBorder[s.status],
-      )}
-      aria-label={`${node.label}: ${pill.text}. Open details`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <span
-            aria-hidden
-            className={cn(
-              "size-2 rounded-full",
-              node.kind === "Agent"
-                ? "bg-agent"
-                : node.kind === "Human gate"
-                  ? "bg-gate"
-                  : "bg-emerald-brand",
-              s.status === "running" && "animate-pulse-dot",
-            )}
-          />
-          {node.label}
-        </p>
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset transition-colors duration-300",
-            pill.cls,
-          )}
-        >
-          {s.status === "done" && <Check className="pop-in size-3" aria-hidden />}
-          {pill.text}
-        </span>
-      </div>
-      <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-        <span>{node.kind}</span>
-        {models[id] && (
-          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{models[id]}</span>
-        )}
-      </p>
-      {s.detail && <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">{s.detail}</p>}
-      {(s.tokens || s.durationMs) && (
-        <p className="mt-1.5 text-[11px] text-slate-500">
-          {s.tokens ? `${s.tokens.toLocaleString("en-IN")} tokens` : ""}
-          {s.tokens && s.durationMs ? " · " : ""}
-          {s.durationMs ? `${Math.round(s.durationMs / 1000)} s` : ""}
-        </p>
-      )}
-    </button>
-  );
-}
-
-const dashCls = (s: LinkState) =>
-  s === "flow" ? "connector-flow" : s === "idle" ? "[stroke-dasharray:4_4]" : "";
-
-/** Fixed-size arrowhead, drawn separately so stretched lines never distort it. */
-function ArrowHead({ state, className }: { state: LinkState; className?: string }) {
-  return (
-    <svg className={cn("size-3", className)} viewBox="0 0 12 12" aria-hidden>
-      <path
-        d="M2 3 L6 9 L10 3"
-        fill="none"
-        stroke={linkStroke[state]}
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** A vertical connector: a line (fixed or growing) ending in an arrowhead. */
-function VLink({ state, grow }: { state: LinkState; grow?: boolean }) {
-  return (
-    <div className={cn("flex flex-col items-center", grow ? "min-h-7 flex-1" : "h-7")} aria-hidden>
-      <svg className="w-0.5 flex-1 overflow-visible" preserveAspectRatio="none" viewBox="0 0 2 10">
-        <line
-          x1="1"
-          y1="0"
-          x2="1"
-          y2="10"
-          stroke={linkStroke[state]}
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-          className={dashCls(state)}
-        />
-      </svg>
-      <ArrowHead state={state} className="-mt-1" />
-    </div>
-  );
-}
-
-/** Fork (one into two) or join (two into one) between full-width rows. */
-function Branch({
-  kind,
-  left,
-  right,
-  out,
-}: {
-  kind: "fork" | "join";
-  left: LinkState;
-  right: LinkState;
-  out?: LinkState;
-}) {
-  const l = kind === "fork" ? "M50 0 V18 H25 V40" : "M25 0 V20 H50";
-  const r = kind === "fork" ? "M50 0 V18 H75 V40" : "M75 0 V20 H50";
-  return (
-    <div className="relative hidden h-12 md:block" aria-hidden>
-      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 40" preserveAspectRatio="none">
-        <path
-          d={l}
-          fill="none"
-          stroke={linkStroke[left]}
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-          className={dashCls(left)}
-        />
-        <path
-          d={r}
-          fill="none"
-          stroke={linkStroke[right]}
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-          className={dashCls(right)}
-        />
-        {kind === "join" && (
-          <path
-            d="M50 20 V40"
-            fill="none"
-            stroke={linkStroke[out ?? "idle"]}
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
-            className={dashCls(out ?? "idle")}
-          />
-        )}
-      </svg>
-      {kind === "fork" ? (
-        <>
-          <ArrowHead state={left} className="absolute -bottom-1 left-1/4 -translate-x-1/2" />
-          <ArrowHead state={right} className="absolute -bottom-1 left-3/4 -translate-x-1/2" />
-        </>
-      ) : (
-        <ArrowHead state={out ?? "idle"} className="absolute -bottom-1 left-1/2 -translate-x-1/2" />
-      )}
-    </div>
-  );
-}
+const VIEW_H = 115;
+/** The run graph on the same canvas as the home preview; "rejected" is where a rejected action stops. */
+const RUN_NODES: AgentGraphNode[] = [
+  { id: "collector", label: "Collector", role: "fetches new reviews", kind: "tool", icon: Download, x: 50, y: 5 },
+  { id: "theme-analyst", label: "Theme Analyst", role: "defines the themes", kind: "agent", icon: Shapes, x: 26, y: 18.5 },
+  { id: "fee-investigator", label: "Fee Investigator", role: "finds the misread fee", kind: "agent", icon: Search, x: 74, y: 18.5 },
+  { id: "classifier", label: "Classifier", role: "sorts every review", kind: "tool", icon: Tags, x: 26, y: 31 },
+  { id: "quote-curator", label: "Quote Curator", role: "picks real quotes", kind: "agent", icon: Quote, x: 26, y: 43.5 },
+  { id: "pulse-writer", label: "Pulse Writer", role: "writes the pulse", kind: "agent", icon: PenLine, x: 26, y: 57 },
+  { id: "explainer-writer", label: "Explainer Writer", role: "writes the explainer", kind: "agent", icon: FileText, x: 74, y: 57 },
+  { id: "qa-critic", label: "QA Critic", role: "checks both drafts", kind: "agent", icon: ShieldCheck, x: 50, y: 70.5 },
+  { id: "publisher", label: "Publisher", role: "prepares two actions", kind: "agent", icon: ClipboardList, x: 50, y: 83 },
+  { id: "admin", label: "Approval", role: "nothing saves without it", kind: "gate", icon: Stamp, x: 50, y: 95.5 },
+  { id: "mcp-executor", label: "Saved", role: "doc entry and email draft", kind: "tool", icon: Save, x: 26, y: 109 },
+  { id: "rejected", label: "Rejected", role: "nothing is saved", kind: "out", icon: Ban, x: 74, y: 109 },
+];
+const RUN_EDGES: [string, string][] = [
+  ["collector", "theme-analyst"],
+  ["collector", "fee-investigator"],
+  ["theme-analyst", "classifier"],
+  ["classifier", "quote-curator"],
+  ["quote-curator", "pulse-writer"],
+  ["fee-investigator", "explainer-writer"],
+  ["pulse-writer", "qa-critic"],
+  ["explainer-writer", "qa-critic"],
+  ["qa-critic", "publisher"],
+  ["publisher", "admin"],
+  ["admin", "mcp-executor"],
+  ["admin", "rejected"],
+];
+const toGraph: Record<NodeStatus, GraphStatus> = {
+  idle: "idle",
+  running: "active",
+  waiting: "waiting",
+  done: "done",
+  failed: "failed",
+};
 
 function Topology({
   states,
-  models,
   approveHref,
   onOpen,
   decisions,
+  animate,
 }: {
   states: Record<string, NodeState>;
-  models: Record<string, string>;
   approveHref?: string;
   onOpen: (id: string) => void;
   /** Which actions were approved or rejected so far, from the event log. */
   decisions: { approved: string[]; rejected: string[] };
+  animate: boolean;
 }) {
-  const st = (id: string) => states[id]?.status;
-  const into = (id: string) => linkInto(st(id), id === "admin");
-  const gate = states.admin ?? { status: "idle" as NodeStatus };
-  const card = (id: string) => <NodeCard id={id} states={states} models={models} onOpen={onOpen} />;
-  const branchReady = (last: string): LinkState =>
-    st(last) === "done" ? "done" : st(last) === "failed" ? "failed" : "idle";
+  const statusOf = (id: string): GraphStatus => {
+    if (id === "rejected") return decisions.rejected.length ? "stopped" : "idle";
+    return toGraph[states[id]?.status ?? "idle"];
+  };
+  const roleOf = (id: string): string | undefined => {
+    if (id === "rejected")
+      return decisions.rejected.length
+        ? `${decisions.rejected.map((a) => (a === "doc" ? "doc entry" : "email draft")).join(" and ")}: nothing saved`
+        : undefined;
+    if (id === "mcp-executor" && decisions.approved.length)
+      return decisions.approved.map((a) => (a === "doc" ? "Google Doc" : "Gmail draft")).join(" and ");
+    const s = states[id];
+    if (!s) return undefined;
+    if (s.detail) return s.detail;
+    if (s.status === "done" && (s.tokens || s.durationMs))
+      return [
+        s.tokens ? `${s.tokens.toLocaleString("en-IN")} tokens` : "",
+        s.durationMs ? `${Math.round(s.durationMs / 1000)} s` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
+    return undefined;
+  };
+  const workingNodes = RUN_NODES.filter((n) => statusOf(n.id) === "active");
+  const working = workingNodes.map((n) => n.label);
+  const agentWorking = workingNodes.some((n) => n.kind === "agent");
+  const gateWaiting = states.admin?.status === "waiting";
+  const caption = gateWaiting
+    ? "Waiting for approval"
+    : working.length
+      ? `${working.join(" and ")} ${working.length > 1 ? "are" : "is"} working`
+      : states.collector?.status === "idle"
+        ? "Not started"
+        : RUN_NODES.some((n) => statusOf(n.id) === "failed")
+          ? "Stopped with an error. Open the red card for details."
+          : "Run complete";
 
   return (
-    <section
-      aria-label="Agent graph"
-      className="rounded-md bg-white ring-1 ring-black/[0.04] p-6 shadow-card"
-    >
+    <section aria-label="Agent graph" className="rounded-md bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 font-heading text-lg font-semibold text-ink">
-            <GitFork className="size-5 text-emerald-deep" aria-hidden /> Agent state machine &amp; parallel
-            branches
-          </h3>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Click any node for its reasoning and tool calls. Counts and checks are code; agents choose their
-            own tool calls.
-          </p>
+          <h3 className="font-heading text-lg font-semibold text-ink">The agents on this run</h3>
+          <p className="mt-0.5 text-sm text-slate-500">Click a card to see its reasoning and tool calls.</p>
         </div>
-        <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-emerald-brand" aria-hidden />
-            Tool step
+            <span aria-hidden className="size-2 rounded-sm bg-agent" /> AI agent
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-agent" aria-hidden />
-            AI agent
+            <span aria-hidden className="size-2 rounded-sm bg-emerald-deep" /> Code step
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="size-2 rounded-full bg-gate" aria-hidden />
-            Human gate
+            <span aria-hidden className="size-2 rounded-sm bg-gate" /> Approval
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded bg-agent" aria-hidden />
-            flowing
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-0.5 w-4 rounded bg-emerald-deep" aria-hidden />
-            done
-          </span>
-        </div>
+        </p>
       </div>
 
-      <div className="mx-auto max-w-md">{card("collector")}</div>
-      <Branch kind="fork" left={into("theme-analyst")} right={into("fee-investigator")} />
-      <div className="md:hidden">
-        <VLink state={into("theme-analyst")} />
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="flex flex-col rounded-md bg-slate-50 p-3 ring-1 ring-line">
-          <p className="mb-2 text-[11px] font-semibold text-agent-deep">Themes and the pulse</p>
-          {card("theme-analyst")}
-          <VLink state={into("classifier")} />
-          {card("classifier")}
-          <VLink state={into("quote-curator")} />
-          {card("quote-curator")}
-          <VLink state={into("pulse-writer")} />
-          {card("pulse-writer")}
-        </div>
-        <div className="flex flex-col rounded-md bg-slate-50 p-3 ring-1 ring-line">
-          <p className="mb-2 text-[11px] font-semibold text-gate-deep">The fee explainer</p>
-          {card("fee-investigator")}
-          <VLink state={into("explainer-writer")} />
-          {card("explainer-writer")}
-          {/* Track B is shorter; this line carries it down to where both branches join. */}
-          <VLink state={branchReady("explainer-writer")} grow />
-        </div>
-      </div>
-
-      <Branch
-        kind="join"
-        left={branchReady("pulse-writer")}
-        right={branchReady("explainer-writer")}
-        out={into("qa-critic")}
-      />
-      <div className="md:hidden">
-        <VLink state={into("qa-critic")} />
-      </div>
-
-      <div className="mx-auto max-w-lg">
-        {card("qa-critic")}
-        <VLink state={into("publisher")} />
-        {card("publisher")}
-        <VLink state={into("admin")} />
-        <button
-          type="button"
-          onClick={() => onOpen("admin")}
-          className={cn(
-            "w-full rounded-md p-5 text-left ring-1 transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            gate.status === "waiting"
-              ? "gate-waiting bg-amber-50 ring-amber-300"
-              : gate.status === "done"
-                ? "bg-emerald-50/60 ring-emerald-200"
-                : "bg-white ring-line",
-          )}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-md bg-gate text-amber-950">
-                <Gavel className="size-5" aria-hidden />
-              </span>
-              <div>
-                <p className="font-heading text-base font-semibold text-ink">Human approval gate</p>
-                <p className="text-xs text-slate-600">
-                  {gate.detail ?? "MCP actions stay queued until an admin approves each one."}
-                </p>
-              </div>
-            </div>
-            {approveHref && gate.status === "waiting" && (
-              <Link
-                href={approveHref}
-                onClick={(e) => e.stopPropagation()}
-                className="rounded bg-ink px-3 py-1.5 text-xs font-semibold text-white "
-              >
-                Review &amp; approve
-              </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-3">
+        <p className="flex items-center gap-2.5 text-sm text-slate-700" aria-live="polite">
+          <span className="relative flex size-2.5 shrink-0">
+            {(working.length > 0 || gateWaiting) && animate && (
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute inline-flex size-full animate-ping rounded-full opacity-60",
+                  gateWaiting ? "bg-gate" : agentWorking ? "bg-agent" : "bg-emerald-deep",
+                )}
+              />
             )}
-          </div>
-        </button>
+            <span
+              aria-hidden
+              className={cn(
+                "relative inline-flex size-2.5 rounded-full",
+                gateWaiting ? "bg-gate" : agentWorking ? "bg-agent" : "bg-emerald-deep",
+              )}
+            />
+          </span>
+          {caption}
+        </p>
+        {approveHref && gateWaiting && (
+          <Link href={approveHref} className="rounded-md bg-ink px-3 py-1.5 text-xs font-semibold text-white">
+            Review &amp; approve
+          </Link>
+        )}
       </div>
 
-      {/* After the gate the run forks: approved actions go to MCP; rejected ones stop with nothing written. */}
-      <div className="mx-auto max-w-3xl">
-        <Branch
-          kind="fork"
-          left={decisions.approved.length ? into("mcp-executor") : "idle"}
-          right={decisions.rejected.length ? "stopped" : "idle"}
+      <div className="mx-auto mt-8 hidden max-w-[42rem] sm:block">
+        <AgentGraph
+          nodes={RUN_NODES}
+          edges={RUN_EDGES}
+          statusOf={statusOf}
+          roleOf={roleOf}
+          onOpen={(id) => id !== "rejected" && onOpen(id)}
+          animate={animate}
+          viewH={VIEW_H}
+          cardWidth="14rem"
         />
-        <div className="grid gap-4 md:grid-cols-2">
-          <div>
-            <p className="mb-2 text-xs font-semibold text-emerald-deep md:text-center">Approved</p>
-            <div className="md:hidden">
-              <VLink state={into("mcp-executor")} />
-            </div>
-            {card("mcp-executor")}
-          </div>
-          <div>
-            <p className="mb-2 text-xs font-semibold text-slate-600 md:text-center">Rejected</p>
-            <div
-              className={cn(
-                "rounded-md border-2 p-3.5 transition-colors duration-300",
-                decisions.rejected.length
-                  ? "border-ink bg-white"
-                  : "border-dashed border-slate-200 bg-white/70",
-              )}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <span aria-hidden className="size-2 bg-ink" />
-                  Nothing is saved
-                </p>
-                <span
-                  className={cn(
-                    "shrink-0 rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset",
-                    decisions.rejected.length
-                      ? "bg-ink text-white ring-ink"
-                      : "bg-slate-100 text-slate-500 ring-slate-200",
-                  )}
-                >
-                  {decisions.rejected.length ? "Stopped" : "Not used"}
-                </span>
-              </div>
-              {decisions.rejected.length > 0 && (
-                <p className="mt-1.5 text-xs text-slate-600">
-                  {decisions.rejected
-                    .map((a) => (a === "doc" ? "The doc entry" : "The email draft"))
-                    .join(" and ")}{" "}
-                  {decisions.rejected.length > 1 ? "were" : "was"} rejected.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
+      </div>
+      <div className="mt-6 sm:hidden">
+        <AgentGraphList nodes={RUN_NODES} statusOf={statusOf} roleOf={roleOf} onOpen={(id) => id !== "rejected" && onOpen(id)} />
       </div>
     </section>
   );
