@@ -1,11 +1,11 @@
 "use client";
 
-import { Check, FileText, Gavel, Loader2, Mail } from "lucide-react";
+import { Ban, Check, FileText, Gavel, Loader2, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { APPROVAL_CONTINUE_EVENT, recallPlay } from "./playback-events";
+import { APPROVAL_CONTINUE_EVENT, APPROVAL_REJECT_EVENT, recallPlay } from "./playback-events";
 
-type Stage = "pending" | "writing" | "saved";
+type Stage = "pending" | "writing" | "saved" | "rejected";
 
 const LINE_MS = 35;
 
@@ -33,6 +33,7 @@ export function ApprovalDemo({
   useEffect(() => {
     const t = setTimeout(() => {
       if (recallPlay(playKey, "approved") === "1") setStage("saved");
+      else if (recallPlay(playKey, "rejected") === "1") setStage("rejected");
     }, 0);
     return () => clearTimeout(t);
   }, [playKey]);
@@ -55,7 +56,12 @@ export function ApprovalDemo({
     return () => clearTimeout(t);
   }, [stage, shown, lines.length]);
 
-  const visibleLines = stage === "pending" ? lines : stage === "saved" ? lines : lines.slice(0, shown);
+  const visibleLines = stage === "writing" ? lines.slice(0, shown) : lines;
+  const approvedNow = stage === "writing" || stage === "saved";
+  const reject = () => {
+    setStage("rejected");
+    window.dispatchEvent(new Event(APPROVAL_REJECT_EVENT));
+  };
 
   return (
     <section
@@ -79,18 +85,33 @@ export function ApprovalDemo({
                 ? "Approve to add this week’s entry to the Google Doc and save the email draft."
                 : stage === "writing"
                   ? "Writing…"
-                  : "Saved."}
+                  : stage === "rejected"
+                    ? "Rejected. Nothing was added to the Google Doc and no draft was saved."
+                    : "Saved."}
             </p>
           </div>
         </div>
         {stage === "pending" ? (
-          <button
-            type="button"
-            onClick={() => setStage("writing")}
-            className="inline-flex items-center gap-2 rounded bg-ink px-5 py-2.5 text-sm font-semibold text-white  transition hover:bg-[#24315a]"
-          >
-            <Check className="size-4" aria-hidden /> Approve
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={reject}
+              className="inline-flex items-center gap-2 rounded border border-ink/25 bg-white px-5 py-2.5 text-sm font-semibold text-ink transition hover:border-ink"
+            >
+              <Ban className="size-4" aria-hidden /> Reject
+            </button>
+            <button
+              type="button"
+              onClick={() => setStage("writing")}
+              className="inline-flex items-center gap-2 rounded bg-ink px-5 py-2.5 text-sm font-semibold text-white  transition hover:bg-[#24315a]"
+            >
+              <Check className="size-4" aria-hidden /> Approve
+            </button>
+          </div>
+        ) : stage === "rejected" ? (
+          <span className="pop-in inline-flex items-center gap-2 rounded bg-ink px-3 py-1 text-sm font-semibold text-white">
+            <Ban className="size-4" aria-hidden /> Rejected
+          </span>
         ) : stage === "writing" ? (
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600">
             <Loader2 className="size-4 animate-spin" aria-hidden /> Saving
@@ -105,7 +126,7 @@ export function ApprovalDemo({
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Google Doc */}
         <div className="relative overflow-hidden rounded-md bg-white shadow-raised ring-1 ring-line">
-          {stage !== "pending" && <ApprovedStamp label="for the Pulse Log" />}
+          {approvedNow && <ApprovedStamp label="for the Pulse Log" />}
           <div className="flex items-center justify-between gap-2 border-b border-line bg-slate-50 px-4 py-2.5">
             <p className="flex items-center gap-2 text-sm font-medium text-ink">
               <span className="grid size-6 place-items-center rounded bg-[#4285f4] text-white">
@@ -126,7 +147,9 @@ export function ApprovalDemo({
                 className={cn(
                   "whitespace-pre-wrap rounded-sm transition-colors duration-500",
                   stage === "pending" && "border-l-2 border-dashed border-amber-400 pl-3 text-slate-500",
-                  stage !== "pending" && "border-l-2 border-emerald-400 bg-emerald-50/50 pl-3",
+                  approvedNow && "border-l-2 border-emerald-400 bg-emerald-50/50 pl-3",
+                  stage === "rejected" &&
+                    "border-l-2 border-slate-300 pl-3 text-slate-400 line-through decoration-slate-300",
                 )}
               >
                 {visibleLines.map((line, i) => (
@@ -161,7 +184,7 @@ export function ApprovalDemo({
         {/* Gmail draft */}
         {email && (
           <div className="relative flex flex-col overflow-hidden rounded-md bg-white shadow-raised ring-1 ring-line">
-            {stage !== "pending" && <ApprovedStamp label="for the email draft" delayMs={260} />}
+            {approvedNow && <ApprovedStamp label="for the email draft" delayMs={260} />}
             <div className="flex items-center justify-between gap-2 bg-slate-800 px-4 py-2.5 text-sm text-white">
               <p className="flex items-center gap-2 font-medium">
                 <Mail className="size-4" aria-hidden /> Draft
@@ -182,7 +205,7 @@ export function ApprovalDemo({
             <div
               className={cn(
                 "max-h-[420px] flex-1 overflow-y-auto overscroll-contain whitespace-pre-wrap px-4 py-3 text-[13px] leading-relaxed text-slate-700 transition-opacity duration-700",
-                stage === "pending" ? "opacity-80" : "opacity-100",
+                stage === "pending" ? "opacity-80" : stage === "rejected" ? "opacity-50" : "opacity-100",
               )}
             >
               {email.body
@@ -208,6 +231,12 @@ function StatusChip({
   done: string;
   dark?: boolean;
 }) {
+  if (stage === "rejected")
+    return (
+      <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
+        Not saved
+      </span>
+    );
   if (stage === "saved")
     return (
       <span className="pop-in inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-emerald-200">

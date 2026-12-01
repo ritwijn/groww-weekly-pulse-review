@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import {
   APPROVAL_CONTINUE_EVENT,
   APPROVAL_GATE_EVENT,
+  APPROVAL_REJECT_EVENT,
   PLAYBACK_END_EVENT,
   PLAYBACK_STEP_EVENT,
   RUN_BUSY_EVENT,
@@ -123,7 +124,9 @@ export function LiveWorkflow({
     [autoplay, events],
   );
   const [gatePassed, setGatePassed] = useState(false);
-  const atGate = gateIndex >= 0 && replayAt === gateIndex && !gatePassed;
+  // A rejection at the gate ends the visitor's run there: no approval, no saving.
+  const [rejected, setRejected] = useState(false);
+  const atGate = gateIndex >= 0 && replayAt === gateIndex && !gatePassed && !rejected;
   useEffect(() => {
     if (atGate) window.dispatchEvent(new Event(APPROVAL_GATE_EVENT));
   }, [atGate]);
@@ -132,8 +135,16 @@ export function LiveWorkflow({
       setGatePassed(true);
       rememberPlay(playKey, "approved", "1");
     };
+    const onReject = () => {
+      setRejected(true);
+      rememberPlay(playKey, "rejected", "1");
+    };
     window.addEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
-    return () => window.removeEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
+    window.addEventListener(APPROVAL_REJECT_EVENT, onReject);
+    return () => {
+      window.removeEventListener(APPROVAL_CONTINUE_EVENT, onContinue);
+      window.removeEventListener(APPROVAL_REJECT_EVENT, onReject);
+    };
   }, [playKey]);
 
   // After a refresh, pick the visitor's run up where it was. A finished run shows as finished.
@@ -142,10 +153,15 @@ export function LiveWorkflow({
     if (!autoplay || !playKey) return;
     const t = setTimeout(() => {
       const pos = Number(recallPlay(playKey, "pos") ?? 0);
-      if (recallPlay(playKey, "approved") === "1") {
-        setGatePassed(true);
-        window.dispatchEvent(new Event(APPROVAL_GATE_EVENT)); // shows the approval step, already saved
-      }
+      const decided =
+        recallPlay(playKey, "approved") === "1"
+          ? "approved"
+          : recallPlay(playKey, "rejected") === "1"
+            ? "rejected"
+            : null;
+      if (decided === "approved") setGatePassed(true);
+      if (decided === "rejected") setRejected(true);
+      if (decided) window.dispatchEvent(new Event(APPROVAL_GATE_EVENT)); // shows the approval step, already decided
       if (pos > 0) setReplayAt(Math.min(pos, initialEvents.length));
     }, 0);
     return () => clearTimeout(t);
@@ -155,7 +171,7 @@ export function LiveWorkflow({
     if (autoplay && replayAt !== null && replayAt > 0) rememberPlay(playKey, "pos", String(replayAt));
   }, [autoplay, playKey, replayAt]);
 
-  const isPlaying = playing && replayAt !== null && replayAt < events.length && !atGate;
+  const isPlaying = playing && replayAt !== null && replayAt < events.length && !atGate && !rejected;
   useEffect(() => {
     if (!isPlaying || replayAt === null) return;
     const t = setTimeout(() => setReplayAt((i) => (i === null ? null : i + 1)), delays[replayAt] ?? 100);
@@ -165,31 +181,36 @@ export function LiveWorkflow({
   // Tell the page (PlaybackStage) once an autoplayed run reaches its last event, so it can show the results.
   const announced = useRef(false);
   useEffect(() => {
-    if (
-      !autoplay ||
-      announced.current ||
-      replayAt === null ||
-      events.length === 0 ||
-      replayAt < events.length
-    )
-      return;
+    const reachedEnd = rejected || (replayAt !== null && events.length > 0 && replayAt >= events.length);
+    if (!autoplay || announced.current || !reachedEnd) return;
     announced.current = true;
     window.dispatchEvent(new Event(PLAYBACK_END_EVENT));
-  }, [autoplay, replayAt, events.length]);
+  }, [autoplay, replayAt, events.length, rejected]);
 
   // While a run is in progress here (a live run, or a visitor's run that hasn't finished), other
   // "Analyze reviews" buttons on the page are disabled. Leaving the page frees them.
-  const finished = autoplay ? replayAt !== null && events.length > 0 && replayAt >= events.length : !active;
+  const finished = autoplay
+    ? rejected || (replayAt !== null && events.length > 0 && replayAt >= events.length)
+    : !active;
   useEffect(() => {
     window.dispatchEvent(new Event(finished ? RUN_IDLE_EVENT : RUN_BUSY_EVENT));
   }, [finished]);
   useEffect(() => () => void window.dispatchEvent(new Event(RUN_IDLE_EVENT)), []);
 
-  const position = replayAt ?? events.length;
+  // After a rejection the recording stops at the gate: the approval and the saving never happen.
+  const position = rejected && gateIndex >= 0 ? gateIndex : (replayAt ?? events.length);
   const visible = useMemo(() => events.slice(0, position), [events, position]);
-  const states = useMemo(() => nodeStates(visible), [visible]);
+  const states = useMemo(() => {
+    const s = nodeStates(visible);
+    if (rejected) s.admin = { status: "done", detail: "rejected: nothing saved" };
+    return s;
+  }, [visible, rejected]);
+  const decisions = useMemo(
+    () => (rejected ? { approved: [], rejected: ["doc", "email"] } : decisionsFrom(visible)),
+    [rejected, visible],
+  );
   // Which of the four plain steps the playback is in, for the stepper above the graph.
-  const step = useMemo(() => stepFor(states, atGate), [states, atGate]);
+  const step = useMemo(() => (rejected ? 4 : stepFor(states, atGate)), [rejected, states, atGate]);
   useEffect(() => {
     if (autoplay) window.dispatchEvent(new CustomEvent(PLAYBACK_STEP_EVENT, { detail: step }));
   }, [autoplay, step]);
@@ -281,7 +302,7 @@ export function LiveWorkflow({
         states={states}
         approveHref={approveHref}
         onOpen={setOpenNode}
-        decisions={decisionsFrom(visible)}
+        decisions={decisions}
         collector={collector}
         animate={animateGraph}
       />
@@ -462,9 +483,11 @@ function Topology({
   };
   const roleOf = (id: string): string | undefined => {
     if (id === "rejected")
-      return decisions.rejected.length
-        ? `${decisions.rejected.map((a) => (a === "doc" ? "doc entry" : "email draft")).join(" and ")}: nothing saved`
-        : undefined;
+      return decisions.rejected.length > 1
+        ? "nothing was saved"
+        : decisions.rejected.length
+          ? `${decisions.rejected[0] === "doc" ? "doc entry" : "email draft"} not saved`
+          : undefined;
     if (id === "collector" && collector && states.collector?.status === "done")
       return `${collector.windowTotal.toLocaleString("en-IN")} reviews, 12 weeks`;
     if (id === "mcp-executor" && decisions.approved.length)
@@ -484,6 +507,7 @@ function Topology({
   const workingNodes = RUN_NODES.filter((n) => statusOf(n.id) === "active");
   const working = workingNodes.map((n) => n.label);
   const agentWorking = workingNodes.some((n) => n.kind === "agent");
+  const allRejected = decisions.rejected.length > 0 && decisions.approved.length === 0;
   const gateWaiting = states.admin?.status === "waiting";
   const caption = gateWaiting
     ? "Waiting for approval"
@@ -493,7 +517,9 @@ function Topology({
         ? "Not started"
         : RUN_NODES.some((n) => statusOf(n.id) === "failed")
           ? "Stopped with an error. Open the red card for details."
-          : "Run complete";
+          : decisions.rejected.length && !decisions.approved.length
+            ? "Rejected. Nothing was saved."
+            : "Run complete";
 
   return (
     <section
@@ -526,7 +552,13 @@ function Topology({
                 aria-hidden
                 className={cn(
                   "absolute inline-flex size-full animate-ping rounded-full opacity-60",
-                  gateWaiting ? "bg-gate" : agentWorking ? "bg-agent" : "bg-emerald-deep",
+                  gateWaiting
+                    ? "bg-gate"
+                    : agentWorking
+                      ? "bg-agent"
+                      : allRejected && !working.length
+                        ? "bg-ink"
+                        : "bg-emerald-deep",
                 )}
               />
             )}
@@ -534,7 +566,13 @@ function Topology({
               aria-hidden
               className={cn(
                 "relative inline-flex size-2.5 rounded-full",
-                gateWaiting ? "bg-gate" : agentWorking ? "bg-agent" : "bg-emerald-deep",
+                gateWaiting
+                  ? "bg-gate"
+                  : agentWorking
+                    ? "bg-agent"
+                    : allRejected && !working.length
+                      ? "bg-ink"
+                      : "bg-emerald-deep",
               )}
             />
           </span>
