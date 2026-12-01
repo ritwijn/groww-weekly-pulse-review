@@ -27,6 +27,8 @@ import {
   APPROVAL_GATE_EVENT,
   PLAYBACK_END_EVENT,
   PLAYBACK_STEP_EVENT,
+  RUN_BUSY_EVENT,
+  RUN_IDLE_EVENT,
 } from "@/components/playback-events";
 import {
   AGENT_LABEL,
@@ -142,6 +144,14 @@ export function LiveWorkflow({
     announced.current = true;
     window.dispatchEvent(new Event(PLAYBACK_END_EVENT));
   }, [autoplay, replayAt, events.length]);
+
+  // While a run is in progress here (a live run, or a visitor's run that hasn't finished), other
+  // "Analyze reviews" buttons on the page are disabled. Leaving the page frees them.
+  const finished = autoplay ? replayAt !== null && events.length > 0 && replayAt >= events.length : !active;
+  useEffect(() => {
+    window.dispatchEvent(new Event(finished ? RUN_IDLE_EVENT : RUN_BUSY_EVENT));
+  }, [finished]);
+  useEffect(() => () => void window.dispatchEvent(new Event(RUN_IDLE_EVENT)), []);
 
   const position = replayAt ?? events.length;
   const visible = useMemo(() => events.slice(0, position), [events, position]);

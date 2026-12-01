@@ -8,7 +8,14 @@ export async function HeaderRunNow({ large }: { large?: boolean } = {}) {
   const admin = await isAdmin();
   if (admin) {
     const last = await latestRun();
-    return <RunNowButton isAdmin compact={!large} lastCostUsd={last ? Number(last.costUsd) : undefined} />;
+    return (
+      <RunNowButton
+        isAdmin
+        compact={!large}
+        busy={last?.activeSlot === 1}
+        lastCostUsd={last ? Number(last.costUsd) : undefined}
+      />
+    );
   }
   const { withOutputs } = await getDashboardRuns();
   return <RunNowButton isAdmin={false} compact={!large} playRunId={withOutputs ?? undefined} />;

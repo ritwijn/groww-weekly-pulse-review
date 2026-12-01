@@ -2,7 +2,8 @@
 
 import { Play } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { RUN_BUSY_EVENT, RUN_IDLE_EVENT } from "@/components/playback-events";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -15,15 +16,29 @@ export function RunNowButton({
   compact,
   lastCostUsd,
   playRunId,
+  busy: busyAtLoad = false,
 }: {
   isAdmin: boolean;
   compact?: boolean;
   lastCostUsd?: number;
   /** For visitors: the run to play. A fresh `play` value each click restarts the playback. */
   playRunId?: string;
+  /** A real run is already in progress (admins), so another can't start. */
+  busy?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [busy, setBusy] = useState(busyAtLoad);
+  useEffect(() => {
+    const onBusy = () => setBusy(true);
+    const onIdle = () => setBusy(false);
+    window.addEventListener(RUN_BUSY_EVENT, onBusy);
+    window.addEventListener(RUN_IDLE_EVENT, onIdle);
+    return () => {
+      window.removeEventListener(RUN_BUSY_EVENT, onBusy);
+      window.removeEventListener(RUN_IDLE_EVENT, onIdle);
+    };
+  }, []);
 
   const start = () => {
     if (!isAdmin) {
@@ -31,7 +46,8 @@ export function RunNowButton({
       return;
     }
     const cost = lastCostUsd && lastCostUsd > 0 ? `about $${lastCostUsd.toFixed(2)}` : "roughly $2";
-    if (!window.confirm(`Analyze reviews now? This starts a new run that calls the LLM and costs ${cost}.`)) return;
+    if (!window.confirm(`Analyze reviews now? This starts a new run that calls the LLM and costs ${cost}.`))
+      return;
     startTransition(async () => {
       const res = await fetch("/api/runs", { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as { runId?: string; error?: string };
@@ -47,7 +63,8 @@ export function RunNowButton({
   return (
     <button
       type="button"
-      disabled={pending}
+      disabled={pending || busy}
+      aria-busy={busy || undefined}
       onClick={start}
       className={cn(
         "inline-flex items-center gap-1.5 rounded bg-ink px-3.5 py-1.5 text-xs font-semibold text-white  transition hover:bg-[#24315a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
@@ -55,7 +72,7 @@ export function RunNowButton({
       )}
     >
       <Play className="size-4" aria-hidden />
-      {pending ? "Starting…" : "Analyze reviews"}
+      {pending ? "Starting…" : busy ? "Analyzing…" : "Analyze reviews"}
     </button>
   );
 }
