@@ -45,7 +45,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
     <>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="grid size-11 place-items-center rounded-xl bg-gate text-amber-950">
+          <span className="grid size-11 place-items-center rounded-md bg-gate text-amber-950">
             <ShieldCheck className="size-6" aria-hidden />
           </span>
           <div>
@@ -56,7 +56,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </div>
         <div className="flex flex-col items-end gap-2">
-          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-1.5 font-mono text-[11px] text-slate-600 ring-1 ring-line">
+          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-white px-3 py-1.5 text-xs text-slate-600 ring-1 ring-line">
             <Link href={`/runs/${id}`} className="text-agent-deep hover:underline">
               Run #{id.slice(0, 8)}
             </Link>
@@ -125,9 +125,9 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
       {header}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-indigo-50/70 p-4 ring-1 ring-indigo-100">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-md bg-indigo-50/70 p-4 ring-1 ring-indigo-100">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-amber-800 text-white">
+          <span className="grid size-10 place-items-center rounded-md bg-amber-800 text-white">
             <Gavel className="size-5" aria-hidden />
           </span>
           <div>
@@ -151,28 +151,28 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           isAdmin={admin}
           preview={
             <div className="grid gap-4 lg:grid-cols-5">
-              <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-line lg:col-span-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Pulse entry preview</p>
+              <div className="rounded-md bg-slate-50 p-4 ring-1 ring-line lg:col-span-3">
+                <p className="mb-2 text-[11px] font-semibold text-slate-500">Pulse entry preview</p>
                 <Markdown>{docPayload.weekly_pulse}</Markdown>
               </div>
               <div className="space-y-3 lg:col-span-2">
-                <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-line">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Top themes</p>
+                <div className="rounded-md bg-slate-50 p-4 ring-1 ring-line">
+                  <p className="text-[11px] font-semibold text-slate-500">Top themes</p>
                   <ul className="mt-1 list-disc pl-5 text-sm text-ink">
                     {docPayload.top_themes.map((t) => (
                       <li key={t}>{t}</li>
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-line">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">Identified fee issue</p>
+                <div className="rounded-md bg-slate-50 p-4 ring-1 ring-line">
+                  <p className="text-[11px] font-semibold text-slate-500">Identified fee issue</p>
                   <p className="mt-1 text-sm text-ink">{docPayload.identified_fee_issue}</p>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-slate-700">
                     {docPayload.explanation_bullets.map((b) => (
                       <li key={b}>{b}</li>
                     ))}
                   </ul>
-                  <p className="mt-2 break-all font-mono text-[11px] text-agent-deep">{docPayload.source_links.join(" · ")}</p>
+                  <p className="mt-2 break-all text-xs text-agent-deep">{docPayload.source_links.join(" · ")}</p>
                 </div>
               </div>
             </div>
@@ -202,7 +202,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
                 <span className="w-20 text-xs font-semibold text-slate-500">Subject</span>
                 <span className="font-heading text-base font-semibold text-ink">{emailPayload.subject}</span>
               </div>
-              <div className="rounded-xl bg-white p-4 ring-1 ring-line">
+              <div className="rounded-md bg-white p-4 ring-1 ring-line">
                 <Markdown>{emailPayload.body_markdown}</Markdown>
               </div>
             </div>
@@ -219,7 +219,7 @@ async function Approval({ params }: { params: Promise<{ id: string }> }) {
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.06em] text-slate-500">
+                <tr className="border-b border-line text-left text-[11px] text-slate-500">
                   <th className="py-2 pr-4 font-semibold">Time (IST)</th>
                   <th className="py-2 pr-4 font-semibold">MCP tool</th>
                   <th className="py-2 pr-4 font-semibold">Version</th>

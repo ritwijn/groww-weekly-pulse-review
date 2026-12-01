@@ -47,7 +47,7 @@ export function ApprovalDemo({
   const visibleLines = stage === "pending" ? lines : stage === "saved" ? lines : lines.slice(0, shown);
 
   return (
-    <section aria-label="Approval" className="rounded-2xl border border-amber-200 bg-amber-50/40 p-6 shadow-card">
+    <section aria-label="Approval" className="rounded-md border border-amber-200 bg-amber-50/40 p-6 shadow-card">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className={cn("grid size-10 place-items-center rounded-md bg-gate text-amber-950", stage === "pending" && "gate-waiting")}>

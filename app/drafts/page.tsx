@@ -48,7 +48,7 @@ async function Drafts() {
               <Link href={`/drafts/${d.id}`} className="block text-sm font-medium text-ink hover:underline">
                 {d.subject}
               </Link>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-500">{formatDateTimeIst(d.createdAt)}</p>
+              <p className="mt-0.5 text-xs text-slate-500">{formatDateTimeIst(d.createdAt)}</p>
             </li>
           ))}
         </ul>

@@ -234,7 +234,7 @@ function NodeCard({ id, states, models, onOpen }: { id: string; states: Record<s
       type="button"
       onClick={() => onOpen(id)}
       className={cn(
-        "relative w-full rounded-xl border-2 bg-white p-3.5 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative w-full rounded-md border-2 bg-white p-3.5 text-left transition duration-300 hover:-translate-y-0.5 hover:shadow-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         cardBorder[s.status],
       )}
       aria-label={`${node.label}: ${pill.text}. Open details`}
@@ -258,11 +258,11 @@ function NodeCard({ id, states, models, onOpen }: { id: string; states: Record<s
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
         <span>{node.kind}</span>
-        {models[id] && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">{models[id]}</span>}
+        {models[id] && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{models[id]}</span>}
       </p>
       {s.detail && <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">{s.detail}</p>}
       {(s.tokens || s.durationMs) && (
-        <p className="mt-1.5 font-mono text-[10px] text-slate-500">
+        <p className="mt-1.5 text-[11px] text-slate-500">
           {s.tokens ? `${s.tokens.toLocaleString("en-IN")} tokens` : ""}
           {s.tokens && s.durationMs ? " · " : ""}
           {s.durationMs ? `${Math.round(s.durationMs / 1000)} s` : ""}
@@ -360,8 +360,8 @@ function Topology({
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="flex flex-col rounded-xl bg-slate-50 p-3 ring-1 ring-line">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-agent-deep">Track A · themes &amp; pulse</p>
+        <div className="flex flex-col rounded-md bg-slate-50 p-3 ring-1 ring-line">
+          <p className="mb-2 text-[11px] font-semibold text-agent-deep">Themes and the pulse</p>
           {card("theme-analyst")}
           <VLink state={into("classifier")} />
           {card("classifier")}
@@ -370,8 +370,8 @@ function Topology({
           <VLink state={into("pulse-writer")} />
           {card("pulse-writer")}
         </div>
-        <div className="flex flex-col rounded-xl bg-slate-50 p-3 ring-1 ring-line">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-gate-deep">Track B · fee clarifier</p>
+        <div className="flex flex-col rounded-md bg-slate-50 p-3 ring-1 ring-line">
+          <p className="mb-2 text-[11px] font-semibold text-gate-deep">The fee explainer</p>
           {card("fee-investigator")}
           <VLink state={into("explainer-writer")} />
           {card("explainer-writer")}
@@ -394,13 +394,13 @@ function Topology({
           type="button"
           onClick={() => onOpen("admin")}
           className={cn(
-            "w-full rounded-2xl p-5 text-left ring-1 transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "w-full rounded-md p-5 text-left ring-1 transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             gate.status === "waiting" ? "gate-waiting bg-amber-50 ring-amber-300" : gate.status === "done" ? "bg-emerald-50/60 ring-emerald-200" : "bg-white ring-line",
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="grid size-10 place-items-center rounded-xl bg-gate text-amber-950">
+              <span className="grid size-10 place-items-center rounded-md bg-gate text-amber-950">
                 <Gavel className="size-5" aria-hidden />
               </span>
               <div>
@@ -438,11 +438,11 @@ function NodeDrawer({ nodeId, events, state, model, onClose }: { nodeId: string;
       <aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-200">
         <header className="flex items-start justify-between gap-3 border-b border-line p-5">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">{node.kind}</p>
+            <p className="text-[11px] font-semibold text-slate-500">{node.kind}</p>
             <h2 className="font-heading text-xl font-semibold text-ink">{node.label}</h2>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
               <span className={cn("rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", statusPill[s.status].cls)}>{statusPill[s.status].text}</span>
-              {model && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">{model}</span>}
+              {model && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">{model}</span>}
               {s.tokens ? <span className="font-mono">{s.tokens.toLocaleString("en-IN")} tokens</span> : null}
               {s.durationMs ? <span className="font-mono">{Math.round(s.durationMs / 1000)} s</span> : null}
             </p>
@@ -454,7 +454,7 @@ function NodeDrawer({ nodeId, events, state, model, onClose }: { nodeId: string;
         <ol className="flex-1 space-y-3 overflow-y-auto p-5">
           {events.length === 0 && <li className="text-sm text-slate-500">Nothing recorded for this step yet.</li>}
           {events.map((e) => (
-            <li key={e.seq} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1">
+            <li key={e.seq} className="rounded-md bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1">
               <p className="mb-1 flex items-center justify-between gap-2 text-[11px]">
                 <span className="font-semibold text-agent-deep">{typeLabel[e.type] ?? e.type}</span>
                 <span className="font-mono text-slate-400">{new Date(e.createdAt).toLocaleTimeString("en-IN", { hour12: false, timeZone: "Asia/Kolkata" })}</span>
@@ -462,7 +462,7 @@ function NodeDrawer({ nodeId, events, state, model, onClose }: { nodeId: string;
               {e.type === "agent.thinking" ? (
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{String(e.payload.text ?? "")}</p>
               ) : (
-                <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 font-mono text-[11px] leading-relaxed text-slate-300">{JSON.stringify(e.payload, null, 2)}</pre>
+                <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 text-xs leading-relaxed text-slate-300">{JSON.stringify(e.payload, null, 2)}</pre>
               )}
             </li>
           ))}
@@ -544,7 +544,7 @@ export function Timeline({ events, defaultOpen = true }: { events: LiveEvent[]; 
           <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">{events.length} events</span>
         </h3>
         <span className="flex items-center gap-3 text-xs font-semibold text-agent-deep">
-          {open && <span className="hidden font-mono text-[11px] font-normal text-slate-500 sm:inline">newest first · expand a row for the payload</span>}
+          {open && <span className="hidden text-xs font-normal text-slate-500 sm:inline">Newest first. Open a row to see its data.</span>}
           {open ? "Hide" : "Show"}
           <ChevronDown className={cn("size-4 transition-transform duration-200", open && "rotate-180")} aria-hidden />
         </span>
@@ -557,7 +557,7 @@ export function Timeline({ events, defaultOpen = true }: { events: LiveEvent[]; 
             <li key={e.seq} className={cn("px-5 py-2 animate-in fade-in slide-in-from-top-1 duration-300", rowTone(e))}>
               <details>
                 <summary className="flex cursor-pointer list-none items-baseline gap-3 [&::-webkit-details-marker]:hidden">
-                  <span className="w-20 shrink-0 font-mono text-[11px] text-slate-500">
+                  <span className="w-20 shrink-0 text-xs text-slate-500">
                     {new Date(e.createdAt).toLocaleTimeString("en-IN", { hour12: false, timeZone: "Asia/Kolkata" })}
                   </span>
                   <span className="w-32 shrink-0">

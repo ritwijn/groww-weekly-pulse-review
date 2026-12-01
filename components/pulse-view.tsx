@@ -28,7 +28,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <SectionLabel tone="indigo">Top themes</SectionLabel>
-          <span className="font-mono text-[11px] text-slate-500">
+          <span className="text-xs text-slate-500">
             {reviewCounts(insights).short}
           </span>
         </div>
@@ -36,7 +36,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
           {themes.map((t, i) => {
             const summary = draft.theme_summaries.find((s) => s.theme_id === t.id)?.summary;
             return (
-              <li key={t.id} className="rounded-xl border border-line bg-white p-3">
+              <li key={t.id} className="rounded-md border border-line bg-white p-3">
                 <div className="flex items-start justify-between gap-3">
                   <p className="text-sm font-medium text-ink">
                     {i + 1}. {t.label}
@@ -47,7 +47,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
                 <div className="mt-2">
                   <ShareBar pct={t.sharePct * 3} tone={barTones[i] ?? "slate"} />
                 </div>
-                <p className="mt-1.5 font-mono text-[10px] text-slate-500">
+                <p className="mt-1.5 text-[11px] text-slate-500">
                   avg {t.avgRating}★ · {t.negSharePct}% negative
                 </p>
               </li>
@@ -60,7 +60,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
         <SectionLabel tone="emerald">What users are saying</SectionLabel>
         <ul className="space-y-2">
           {quotes.map((q) => (
-            <li key={q.review_id} className="rounded-xl border border-line bg-white p-3">
+            <li key={q.review_id} className="rounded-md border border-line bg-white p-3">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2">
                   {q.source && (
@@ -68,7 +68,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
                       {SOURCE_LABEL[q.source]}
                     </Pill>
                   )}
-                  <span className="font-mono text-[11px] text-slate-500">{q.review_id}</span>
+                  <span className="text-xs text-slate-500">{q.review_id}</span>
                 </span>
                 <Stars rating={q.rating} />
               </div>
@@ -78,14 +78,14 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
         </ul>
       </section>
 
-      <section className="rounded-xl bg-indigo-50/70 p-4 ring-1 ring-indigo-100">
-        <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-indigo-800">
+      <section className="rounded-md bg-indigo-50/70 p-4 ring-1 ring-indigo-100">
+        <h3 className="flex items-center gap-2 text-xs font-semibold text-indigo-800">
           <Eye className="size-4" aria-hidden /> Key observation
         </h3>
         <p className="mt-2 text-[15px] leading-relaxed text-ink">{draft.key_observation}</p>
       </section>
 
-      <section className="space-y-2 rounded-xl border border-line bg-white p-4">
+      <section className="space-y-2 rounded-md border border-line bg-white p-4">
         <SectionLabel tone="emerald">Action ideas</SectionLabel>
         <ol className="space-y-1.5">
           {draft.action_ideas.map((a, i) => (
@@ -97,7 +97,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
         </ol>
       </section>
 
-      <p className="flex items-center justify-between gap-2 font-mono text-[11px] text-slate-500">
+      <p className="flex items-center justify-between gap-2 text-xs text-slate-500">
         <span className="flex items-center gap-1">
           <CheckCircle2 className="size-3.5 text-emerald-deep" aria-hidden /> {words} / 250 words
         </span>

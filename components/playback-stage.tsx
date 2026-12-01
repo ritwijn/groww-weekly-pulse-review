@@ -50,7 +50,7 @@ export function PlaybackStage({
 
   return (
     <div className="space-y-8">
-      <div className="sticky top-16 z-30 rounded-2xl bg-white/95 px-5 py-3 shadow-raised ring-1 ring-black/[0.04] backdrop-blur">
+      <div className="sticky top-16 z-30 rounded-md bg-white/95 px-5 py-3 shadow-raised ring-1 ring-black/[0.04] backdrop-blur">
         <StageBar
           steps={STEP_TITLES.map((title, i) => ({
             title,

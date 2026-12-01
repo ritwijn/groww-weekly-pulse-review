@@ -98,7 +98,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Execution trace · #{run.id.slice(0, 8)}</h1>
+          <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Run of {formatDateTimeIst(run.startedAt)}</h1>
           <div className="mt-2">
             <RunStatus
               state={run.state as RunStateName}
@@ -262,7 +262,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
                     <span className="font-mono">{c.method}</span>
                     {c.tool && <span className="font-mono">{c.tool}</span>}
                     <span className="text-xs text-muted-foreground">
-                      {formatDateTimeIst(c.createdAt)} · {c.durationMs} ms
+                      {formatDateTimeIst(c.createdAt)}, {c.durationMs} ms
                     </span>
                   </div>
                   <details className="mt-2">
@@ -286,8 +286,8 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
               <ul className="space-y-1 text-sm">
                 {approvals.map((a, i) => (
                   <li key={i}>
-                    {formatDateTimeIst(a.decidedAt)} · {a.action === "doc" ? "Doc entry" : "Email draft"} v{a.version} ·{" "}
-                    <span className="font-medium">{a.decision}</span> · <span className="font-mono text-xs">{a.sha.slice(0, 12)}…</span>
+                    {a.action === "doc" ? "Doc entry" : "Email draft"}, version {a.version}: <span className="font-medium">{a.decision}</span> on{" "}
+                    {formatDateTimeIst(a.decidedAt)}
                   </li>
                 ))}
               </ul>

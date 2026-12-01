@@ -58,7 +58,7 @@ async function RunList() {
               </p>
               <p className="mt-1 truncate text-sm text-slate-600">
                 {r.feeName ? <>Fee issue: <span className="text-ink">{r.feeName}</span></> : (r.error ?? "In progress")}
-                {r.reviewCount ? <span className="text-slate-400"> · {formatNumber(r.reviewCount)} reviews</span> : null}
+                {r.reviewCount ? <span className="text-slate-400">, {formatNumber(r.reviewCount)} reviews</span> : null}
               </p>
             </div>
             <div className="flex items-center gap-2">

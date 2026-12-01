@@ -65,7 +65,7 @@ async function Entries() {
     <div className="space-y-8">
       <div className="grid gap-6 xl:grid-cols-12">
         <Panel as="article" className="overflow-hidden xl:col-span-8" id={`week-${latest.weekOf}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-indigo-50/50 px-6 py-3 font-mono text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-indigo-50/50 px-6 py-3 text-xs text-slate-600">
             <span>Added {formatDateTimeIst(latest.createdAt)}</span>
             {latest.externalUrl && (
               <a href={latest.externalUrl} target="_blank" rel="noreferrer" className="font-sans text-xs font-semibold text-agent-deep hover:underline">
@@ -78,7 +78,7 @@ async function Entries() {
               <p className="flex flex-wrap items-center gap-2">
                 <Pill tone="emerald">Approved</Pill>
                 {latest.runId && (
-                  <Link href={`/runs/${latest.runId}`} className="font-mono text-[11px] text-slate-500 hover:underline">
+                  <Link href={`/runs/${latest.runId}`} className="text-xs text-slate-500 hover:underline">
                     run #{latest.runId.slice(0, 8)}
                   </Link>
                 )}
@@ -99,20 +99,20 @@ async function Entries() {
               <Markdown>{e.weekly_pulse}</Markdown>
             </div>
 
-            <section className="rounded-2xl border border-line p-5">
+            <section className="rounded-md border border-line p-5">
               <h3 className="flex items-center gap-2 font-heading text-lg font-semibold text-ink">
                 <Landmark className="size-5 text-emerald-deep" aria-hidden /> Fee explainer: {e.identified_fee_issue.split(":")[0]}
               </h3>
               <p className="mt-1 text-sm text-slate-600">{e.identified_fee_issue.split(":").slice(1).join(":").trim()}</p>
               <ul className="mt-4 grid gap-3 md:grid-cols-2">
                 {e.explanation_bullets.map((b, i) => (
-                  <li key={b} className="rounded-xl bg-indigo-50/50 p-4 ring-1 ring-indigo-100">
-                    <span className="mb-1 block font-mono text-[11px] font-medium text-agent-deep">{String(i + 1).padStart(2, "0")}</span>
+                  <li key={b} className="rounded-md bg-indigo-50/50 p-4 ring-1 ring-indigo-100">
+                    <span className="mb-1 block text-xs font-medium text-agent-deep">{String(i + 1).padStart(2, "0")}</span>
                     <p className="text-sm leading-relaxed text-slate-700">{b}</p>
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 rounded-xl bg-slate-50 p-3 ring-1 ring-line">
+              <div className="mt-4 rounded-md bg-slate-50 p-3 ring-1 ring-line">
                 <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                   <ShieldCheck className="size-4 text-emerald-deep" aria-hidden /> Sources
                 </p>
@@ -127,7 +127,7 @@ async function Entries() {
         </Panel>
 
         <div className="space-y-4 xl:col-span-4">
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-slate-600">
+          <p className="flex items-center gap-2 text-xs font-semibold text-slate-600">
             <FileText className="size-4" aria-hidden /> Latest email draft
           </p>
           {drafts[0] ? <DraftCard draft={drafts[0]} compact /> : <Panel className="p-5 text-sm text-slate-500">No draft yet.</Panel>}
@@ -148,7 +148,7 @@ async function Entries() {
                     <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
                       <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-xs font-medium text-agent-deep">Week of {a.weekOf}</span>
                       <span className="text-sm font-medium text-ink">{ae.top_themes[0]}</span>
-                      <span className="text-sm text-slate-500">· Fee: {ae.identified_fee_issue.split(":")[0]}</span>
+                      <span className="text-sm text-slate-500">Fee: {ae.identified_fee_issue.split(":")[0]}</span>
                       <ChevronDown className="ml-auto size-4 text-slate-400 transition group-open:rotate-180" aria-hidden />
                     </summary>
                     <div className="border-t border-line p-5">

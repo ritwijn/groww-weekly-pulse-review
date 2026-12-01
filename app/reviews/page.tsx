@@ -175,7 +175,7 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
         <Panel className="overflow-hidden xl:col-span-8">
           <div className="flex items-center justify-between border-b border-line bg-indigo-50/40 px-5 py-3">
             <h2 className="font-heading text-base font-semibold text-ink">Reviews</h2>
-            <span className="font-mono text-[11px] text-slate-500">
+            <span className="text-xs text-slate-500">
               page {formatNumber(filters.page)} of {formatNumber(pages)}
             </span>
           </div>
@@ -185,7 +185,7 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.06em] text-slate-500">
+                  <tr className="border-b border-line text-left text-[11px] text-slate-500">
                     <th className="px-5 py-3 font-semibold">Source</th>
                     <th className="px-3 py-3 font-semibold">Rating</th>
                     <th className="px-3 py-3 font-semibold">Date</th>
@@ -259,7 +259,7 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
                 </div>
                 <ul className="mt-4 space-y-2">
                   {insights.themes.map((t, i) => (
-                    <li key={t.id} className="rounded-xl bg-slate-50 p-3 ring-1 ring-line">
+                    <li key={t.id} className="rounded-md bg-slate-50 p-3 ring-1 ring-line">
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-medium text-ink">{t.label}</p>
                         <span className="shrink-0 font-mono text-xs font-medium text-slate-700">{formatNumber(t.count)}</span>

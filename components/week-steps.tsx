@@ -71,7 +71,7 @@ export function StageBar({ steps, className }: { steps: WeekStep[]; className?: 
             )}
           >
             {STEP_SHORT[i]}
-            {s.state === "waiting" && <span className="font-normal"> · waiting</span>}
+            {s.state === "waiting" && <span className="font-normal">, waiting</span>}
           </p>
         </li>
       ))}

@@ -1,7 +1,7 @@
 /**
  * Small presentational building blocks for the "Groww Pulse & Agentic Clarifier" design system:
  * white panels on a slate canvas, pill badges (emerald = verified, indigo = agent, amber = gate),
- * uppercase section labels, metric cards and a dark JSON viewer for MCP payloads.
+ * section labels, metric cards and a dark JSON viewer for MCP payloads.
  */
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -49,8 +49,8 @@ export function Pill({ tone = "slate", dot, pulse, mono, className, children }: 
 
 export function SectionLabel({ tone = "slate", children, className }: { tone?: PillTone; children: ReactNode; className?: string }) {
   return (
-    <h3 className={cn("flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.06em] text-slate-700", className)}>
-      <span aria-hidden className={cn("size-1.5 rounded-full", dotTone[tone])} />
+    <h3 className={cn("flex items-center gap-2 font-heading text-[15px] font-bold text-ink", className)}>
+      <span aria-hidden className={cn("size-2", dotTone[tone])} />
       {children}
     </h3>
   );
@@ -60,10 +60,10 @@ export function MetricCard({ label, value, hint, icon, tone = "slate" }: { label
   return (
     <Panel as="div" className="p-5">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500">{label}</p>
+        <p className="text-sm font-medium text-slate-600">{label}</p>
         {icon && <span className={cn("text-slate-400", tone === "emerald" && "text-emerald-deep", tone === "indigo" && "text-agent", tone === "amber" && "text-gate-deep")}>{icon}</span>}
       </div>
-      <p className="mt-3 font-mono text-lg font-medium text-ink">{value}</p>
+      <p className="mt-2 font-figure text-[1.9rem] leading-none text-ink">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </Panel>
   );
@@ -74,7 +74,7 @@ export function JsonBlock({ value, className, maxHeight = "max-h-96" }: { value:
   const json = JSON.stringify(value, null, 2) ?? "null";
   const tokens = json.split(/("(?:\\.|[^"\\])*"(?:\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?)/g);
   return (
-    <pre className={cn("overflow-auto rounded-xl border border-white/10 bg-ink p-4 font-mono text-xs leading-relaxed text-slate-300", maxHeight, className)}>
+    <pre className={cn("overflow-auto rounded-md border border-white/10 bg-ink p-4 font-mono text-xs leading-relaxed text-slate-300", maxHeight, className)}>
       {tokens.map((t, i) => {
         if (/^".*":$/.test(t.replace(/\s/g, ""))) return <span key={i} className="text-sky-400">{t}</span>;
         if (t.startsWith('"')) return <span key={i} className="text-emerald-300">{t}</span>;

@@ -25,10 +25,10 @@ export function DraftCard({ draft, compact }: { draft: DraftRow; compact?: boole
   return (
     <article className="overflow-hidden rounded-md bg-white ring-1 ring-black/[0.04] shadow-card">
       <div className="flex items-center justify-between gap-2 bg-red-50 px-5 py-3 ring-1 ring-inset ring-red-200">
-        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-red-700">
+        <p className="flex items-center gap-2 text-xs font-bold tracking-wide text-red-700">
           <Ban className="size-4" aria-hidden /> Draft
         </p>
-        <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[10px] text-red-700 ring-1 ring-red-200">create_email_draft</span>
+        <span className="rounded bg-white px-1.5 py-0.5 text-[11px] text-red-700 ring-1 ring-red-200">create_email_draft</span>
       </div>
       <div className="space-y-1.5 border-b border-line bg-indigo-50/50 px-5 py-4 text-sm">
         <p className="flex gap-3">

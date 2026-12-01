@@ -20,7 +20,7 @@ const ICON: Record<Destination["kind"], { icon: typeof FileText; cls: string }> 
 export function SavedTo({ title, destinations, className }: { title: string; destinations: Destination[]; className?: string }) {
   if (destinations.length === 0) return null;
   return (
-    <div className={cn("rounded-2xl bg-emerald-50/60 p-4 ring-1 ring-emerald-200", className)}>
+    <div className={cn("rounded-md bg-emerald-50/60 p-4 ring-1 ring-emerald-200", className)}>
       <p className="flex items-center gap-2 text-sm font-semibold text-emerald-900">
         <span className="pop-in grid size-5 place-items-center rounded-full bg-emerald-deep text-white">
           <Check className="size-3" aria-hidden />
@@ -33,7 +33,7 @@ export function SavedTo({ title, destinations, className }: { title: string; des
           const external = d.href.startsWith("http");
           const body = (
             <>
-              <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", cls)}>
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-md", cls)}>
                 <Icon className="size-4" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
@@ -43,7 +43,7 @@ export function SavedTo({ title, destinations, className }: { title: string; des
               <ArrowUpRight className="size-4 shrink-0 text-slate-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" aria-hidden />
             </>
           );
-          const cardCls = "group flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-black/[0.05] transition hover:shadow-raised";
+          const cardCls = "group flex items-center gap-3 rounded-md bg-white p-3 ring-1 ring-black/[0.05] transition hover:shadow-raised";
           return (
             <li key={d.label}>
               {external ? (
