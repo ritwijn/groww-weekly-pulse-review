@@ -23,6 +23,9 @@ import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { getRunOverview } from "@/lib/queries/dashboard";
 import { reviewCounts } from "@/lib/ui/review-counts";
 import { getRunDetail, runGoogleLinks } from "@/lib/queries/runs";
+import { isAdmin } from "@/lib/auth/session";
+import { rescueBlocker } from "@/lib/runs/rescue";
+import { SendToApprovalButton } from "@/components/send-to-approval-button";
 import { AppendToDocArgs, CreateEmailDraftArgs } from "@/lib/mcp/contracts";
 import { docEntryText } from "@/lib/mcp/doc-text";
 import type { RunStateName } from "@/lib/ui/status";
@@ -52,6 +55,8 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
   const totalCost = usage.reduce((t, u) => t + Number(u.costUsd ?? 0), 0);
 
   const overview = await getRunOverview(id);
+  // Admins can send a run that stopped at QA to approval when its drafts pass every automatic check.
+  const rescue = run.state === "NEEDS_ATTENTION" && (await isAdmin()) ? ((await rescueBlocker(db(), id)) ?? "allowed") : null;
   const engines = [...new Set(usage.map((u) => u.model.split("/").pop()))].join(", ") || "—";
   const gateLabel =
     run.state === "AWAITING_APPROVAL"
@@ -115,7 +120,9 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
             {run.state === "AWAITING_APPROVAL" ? "Jump to approval gate" : "Approval page"}
           </Link>
         )}
+        {rescue === "allowed" && <SendToApprovalButton runId={id} />}
       </div>
+      {typeof rescue === "string" && rescue !== "allowed" && <p className="-mt-3 mb-6 max-w-2xl text-sm text-slate-600">{rescue}</p>}
       <div className="mb-8 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <MetricCard label="Trigger" value={run.trigger === "cron" ? "Weekly cron" : run.trigger === "local" ? "Local test" : "Run now"} hint={formatDateTimeIst(run.startedAt)} />
         <MetricCard label="Inference engine" value={<span className="text-sm">{engines}</span>} />

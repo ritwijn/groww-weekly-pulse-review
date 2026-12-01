@@ -78,3 +78,27 @@ export async function weeklyRun(runId: string) {
     throw error;
   }
 }
+
+/**
+ * Sends a run that stopped at QA to approval without redoing any work: the Publisher proposes the
+ * doc entry and email from the existing drafts, then the same approval hooks and MCP execution
+ * as a normal run. Started only by an admin, and only when every automatic check passes.
+ */
+export async function approvalRun(runId: string) {
+  "use workflow";
+  try {
+    await S.publish(runId);
+    const [doc, email] = await Promise.all([awaitAction(runId, "doc"), awaitAction(runId, "email")]);
+    await S.setState(runId, "COMPLETED");
+    return { doc, email };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const attention = message.indexOf(S.NEEDS_ATTENTION);
+    if (attention >= 0) {
+      await S.setState(runId, "NEEDS_ATTENTION", message.slice(attention + S.NEEDS_ATTENTION.length).trim());
+      return { attention: true };
+    }
+    await S.setState(runId, "FAILED", message);
+    throw error;
+  }
+}
