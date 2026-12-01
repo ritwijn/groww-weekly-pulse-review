@@ -124,10 +124,7 @@ export function LiveWorkflow({
   const isPlaying = playing && replayAt !== null && replayAt < events.length && !atGate;
   useEffect(() => {
     if (!isPlaying || replayAt === null) return;
-    const t = setTimeout(
-      () => setReplayAt((i) => (i === null ? null : i + 1)),
-      delays[replayAt] ?? 100,
-    );
+    const t = setTimeout(() => setReplayAt((i) => (i === null ? null : i + 1)), delays[replayAt] ?? 100);
     return () => clearTimeout(t);
   }, [isPlaying, replayAt, delays]);
 
@@ -184,56 +181,59 @@ export function LiveWorkflow({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-4 rounded-md bg-white p-2 pr-4 shadow-card ring-1 ring-black/[0.04] ">
-        <button
-          type="button"
-          onClick={togglePlay}
-          disabled={active || events.length === 0}
-          aria-label={isPlaying ? "Pause" : "Play the run"}
-          className="grid size-11 place-items-center rounded-full bg-ink text-white  transition hover:bg-[#24315a] disabled:opacity-40"
-        >
-          {isPlaying ? (
-            <Pause className="size-5" aria-hidden />
-          ) : replayAt !== null && replayAt >= events.length ? (
-            <RotateCcw className="size-5" aria-hidden />
-          ) : (
-            <Play className="size-5" aria-hidden />
-          )}
-        </button>
-        <span className="inline-flex items-center gap-1.5 rounded bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
-          <span
-            aria-hidden
-            className={cn(
-              "size-2 rounded-full",
-              active
-                ? "bg-red-500 animate-pulse-dot"
-                : replaying
-                  ? "bg-agent animate-pulse-dot"
-                  : "bg-slate-400",
+      {/* Visitors' Analyze reviews shows the run as it happens: no player controls. Replay stays on a run's own page. */}
+      {!autoplay && (
+        <div className="flex flex-wrap items-center gap-4 rounded-md bg-white p-2 pr-4 shadow-card ring-1 ring-black/[0.04] ">
+          <button
+            type="button"
+            onClick={togglePlay}
+            disabled={active || events.length === 0}
+            aria-label={isPlaying ? "Pause" : "Play the run"}
+            className="grid size-11 place-items-center rounded-full bg-ink text-white  transition hover:bg-[#24315a] disabled:opacity-40"
+          >
+            {isPlaying ? (
+              <Pause className="size-5" aria-hidden />
+            ) : replayAt !== null && replayAt >= events.length ? (
+              <RotateCcw className="size-5" aria-hidden />
+            ) : (
+              <Play className="size-5" aria-hidden />
             )}
+          </button>
+          <span className="inline-flex items-center gap-1.5 rounded bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 rounded-full",
+                active
+                  ? "bg-red-500 animate-pulse-dot"
+                  : replaying
+                    ? "bg-agent animate-pulse-dot"
+                    : "bg-slate-400",
+              )}
+            />
+            {active ? "Live" : atGate ? "Waiting for approval" : replaying ? "Replaying" : "Run complete"}
+          </span>
+          <span className="font-mono text-sm text-ink" aria-live="polite">
+            {position} / {events.length} events
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={events.length}
+            value={position}
+            disabled={active}
+            onChange={(e) => {
+              setPlaying(false);
+              setReplayAt(Number(e.target.value));
+            }}
+            aria-label="Playback position"
+            style={{
+              background: `linear-gradient(to right, #00b386 ${events.length ? (position / events.length) * 100 : 0}%, #e2e8f0 0)`,
+            }}
+            className="h-1.5 min-w-40 flex-1 cursor-pointer appearance-none rounded-full disabled:cursor-default [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:shadow-[0_0_0_4px_rgba(0,179,134,0.18)]"
           />
-          {active ? "LIVE" : atGate ? "WAITING FOR APPROVAL" : replaying ? "RUNNING" : "RUN COMPLETE"}
-        </span>
-        <span className="font-mono text-sm text-ink" aria-live="polite">
-          {position} / {events.length} events
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={events.length}
-          value={position}
-          disabled={active}
-          onChange={(e) => {
-            setPlaying(false);
-            setReplayAt(Number(e.target.value));
-          }}
-          aria-label="Playback position"
-          style={{
-            background: `linear-gradient(to right, #00b386 ${events.length ? (position / events.length) * 100 : 0}%, #e2e8f0 0)`,
-          }}
-          className="h-1.5 min-w-40 flex-1 cursor-pointer appearance-none rounded-full disabled:cursor-default [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:shadow-[0_0_0_4px_rgba(0,179,134,0.18)]"
-        />
-      </div>
+        </div>
+      )}
 
       <Topology
         states={states}
@@ -273,17 +273,105 @@ function stepFor(states: Record<string, NodeState>, atGate: boolean): number {
 const VIEW_H = 115;
 /** The run graph on the same canvas as the home preview; "rejected" is where a rejected action stops. */
 const RUN_NODES: AgentGraphNode[] = [
-  { id: "collector", label: "Collector", role: "fetches new reviews", kind: "tool", icon: Download, x: 50, y: 5 },
-  { id: "theme-analyst", label: "Theme Analyst", role: "defines the themes", kind: "agent", icon: Shapes, x: 26, y: 18.5 },
-  { id: "fee-investigator", label: "Fee Investigator", role: "finds the misread fee", kind: "agent", icon: Search, x: 74, y: 18.5 },
-  { id: "classifier", label: "Classifier", role: "sorts every review", kind: "tool", icon: Tags, x: 26, y: 31 },
-  { id: "quote-curator", label: "Quote Curator", role: "picks real quotes", kind: "agent", icon: Quote, x: 26, y: 43.5 },
-  { id: "pulse-writer", label: "Pulse Writer", role: "writes the pulse", kind: "agent", icon: PenLine, x: 26, y: 57 },
-  { id: "explainer-writer", label: "Explainer Writer", role: "writes the explainer", kind: "agent", icon: FileText, x: 74, y: 57 },
-  { id: "qa-critic", label: "QA Critic", role: "checks both drafts", kind: "agent", icon: ShieldCheck, x: 50, y: 70.5 },
-  { id: "publisher", label: "Publisher", role: "prepares two actions", kind: "agent", icon: ClipboardList, x: 50, y: 83 },
-  { id: "admin", label: "Approval", role: "nothing saves without it", kind: "gate", icon: Stamp, x: 50, y: 95.5 },
-  { id: "mcp-executor", label: "Approved", role: "Doc + Gmail draft", kind: "tool", icon: Save, x: 26, y: 109 },
+  {
+    id: "collector",
+    label: "Collector",
+    role: "gets new reviews",
+    kind: "tool",
+    icon: Download,
+    x: 50,
+    y: 5,
+  },
+  {
+    id: "theme-analyst",
+    label: "Theme Analyst",
+    role: "finds the themes",
+    kind: "agent",
+    icon: Shapes,
+    x: 26,
+    y: 18.5,
+  },
+  {
+    id: "fee-investigator",
+    label: "Fee Investigator",
+    role: "the misread fee",
+    kind: "agent",
+    icon: Search,
+    x: 74,
+    y: 18.5,
+  },
+  {
+    id: "classifier",
+    label: "Classifier",
+    role: "sorts every review",
+    kind: "tool",
+    icon: Tags,
+    x: 26,
+    y: 31,
+  },
+  {
+    id: "quote-curator",
+    label: "Quote Curator",
+    role: "picks real quotes",
+    kind: "agent",
+    icon: Quote,
+    x: 26,
+    y: 43.5,
+  },
+  {
+    id: "pulse-writer",
+    label: "Pulse Writer",
+    role: "writes the pulse",
+    kind: "agent",
+    icon: PenLine,
+    x: 26,
+    y: 57,
+  },
+  {
+    id: "explainer-writer",
+    label: "Explainer Writer",
+    role: "writes the explainer",
+    kind: "agent",
+    icon: FileText,
+    x: 74,
+    y: 57,
+  },
+  {
+    id: "qa-critic",
+    label: "QA Critic",
+    role: "checks both drafts",
+    kind: "agent",
+    icon: ShieldCheck,
+    x: 50,
+    y: 70.5,
+  },
+  {
+    id: "publisher",
+    label: "Publisher",
+    role: "queues 2 actions",
+    kind: "agent",
+    icon: ClipboardList,
+    x: 50,
+    y: 83,
+  },
+  {
+    id: "admin",
+    label: "Approval",
+    role: "a person decides",
+    kind: "gate",
+    icon: Stamp,
+    x: 50,
+    y: 95.5,
+  },
+  {
+    id: "mcp-executor",
+    label: "Approved",
+    role: "Doc + Gmail draft",
+    kind: "tool",
+    icon: Save,
+    x: 26,
+    y: 109,
+  },
   { id: "rejected", label: "Rejected", role: "nothing is saved", kind: "out", icon: Ban, x: 74, y: 109 },
 ];
 const RUN_EDGES: [string, string][] = [
@@ -360,7 +448,10 @@ function Topology({
           : "Run complete";
 
   return (
-    <section aria-label="Agent graph" className="rounded-md bg-white p-6 shadow-card ring-1 ring-black/[0.04]">
+    <section
+      aria-label="Agent graph"
+      className="rounded-md bg-white p-6 shadow-card ring-1 ring-black/[0.04]"
+    >
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="font-heading text-lg font-semibold text-ink">The agents on this run</h3>
@@ -421,7 +512,12 @@ function Topology({
         />
       </div>
       <div className="mt-6 sm:hidden">
-        <AgentGraphList nodes={RUN_NODES} statusOf={statusOf} roleOf={roleOf} onOpen={(id) => id !== "rejected" && onOpen(id)} />
+        <AgentGraphList
+          nodes={RUN_NODES}
+          statusOf={statusOf}
+          roleOf={roleOf}
+          onOpen={(id) => id !== "rejected" && onOpen(id)}
+        />
       </div>
     </section>
   );
