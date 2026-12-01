@@ -180,7 +180,7 @@ export function AgentGraph({
               </span>
               <span className="block truncate text-[11px] leading-tight text-slate-500">{role}</span>
             </span>
-            <span className="grid size-5 shrink-0 place-items-center">
+            <span className="grid size-4 shrink-0 place-items-center">
               {live &&
                 (n.kind === "gate" ? (
                   <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-gate" />
@@ -215,7 +215,7 @@ export function AgentGraph({
           </>
         );
         const cls = cn(
-          "absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 overflow-hidden rounded-lg border bg-white py-1.5 pr-2.5 pl-1.5 text-left transition-all duration-500",
+          "absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 overflow-hidden rounded-lg border bg-white py-1.5 pr-2 pl-1.5 text-left transition-all duration-500",
           st === "idle" && "border-line opacity-70",
           live && cn(tone.ring, tone.glow, "scale-[1.04]"),
           n.kind === "gate" && st === "waiting" && "gate-waiting",

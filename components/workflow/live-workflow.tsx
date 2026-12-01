@@ -304,7 +304,7 @@ const RUN_NODES: AgentGraphNode[] = [
   { id: "qa-critic", label: "QA Critic", role: "checks both drafts", kind: "agent", icon: ShieldCheck, x: 50, y: 70.5 },
   { id: "publisher", label: "Publisher", role: "prepares two actions", kind: "agent", icon: ClipboardList, x: 50, y: 83 },
   { id: "admin", label: "Approval", role: "nothing saves without it", kind: "gate", icon: Stamp, x: 50, y: 95.5 },
-  { id: "mcp-executor", label: "Saved", role: "doc entry and email draft", kind: "tool", icon: Save, x: 26, y: 109 },
+  { id: "mcp-executor", label: "Approved", role: "Doc + Gmail draft", kind: "tool", icon: Save, x: 26, y: 109 },
   { id: "rejected", label: "Rejected", role: "nothing is saved", kind: "out", icon: Ban, x: 74, y: 109 },
 ];
 const RUN_EDGES: [string, string][] = [

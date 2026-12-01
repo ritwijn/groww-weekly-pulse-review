@@ -7,18 +7,18 @@ import { AgentGraph, type AgentGraphNode } from "@/components/workflow/agent-gra
 
 /** The real pipeline, laid out as it runs: two tracks in parallel, a QA check, then your approval. */
 const NODES: AgentGraphNode[] = [
-  { id: "collector", label: "Collector", role: "fetches new reviews", kind: "tool", icon: Download, x: 50, y: 5 },
-  { id: "theme", label: "Theme Analyst", role: "defines the themes", kind: "agent", icon: Shapes, x: 26, y: 18.5 },
-  { id: "fee", label: "Fee Investigator", role: "finds the misread fee", kind: "agent", icon: Search, x: 74, y: 18.5 },
-  { id: "classifier", label: "Classifier", role: "sorts every review", kind: "tool", icon: Tags, x: 26, y: 31 },
-  { id: "quote", label: "Quote Curator", role: "picks real quotes", kind: "agent", icon: Quote, x: 26, y: 43.5 },
-  { id: "pulse", label: "Pulse Writer", role: "writes the pulse", kind: "agent", icon: PenLine, x: 26, y: 57 },
-  { id: "explainer", label: "Explainer Writer", role: "writes the explainer", kind: "agent", icon: FileText, x: 74, y: 57 },
+  { id: "collector", label: "Collector", role: "gets new reviews", kind: "tool", icon: Download, x: 50, y: 5 },
+  { id: "theme", label: "Theme Analyst", role: "finds the themes", kind: "agent", icon: Shapes, x: 25, y: 18.5 },
+  { id: "fee", label: "Fee Investigator", role: "the misread fee", kind: "agent", icon: Search, x: 75, y: 18.5 },
+  { id: "classifier", label: "Classifier", role: "sorts every review", kind: "tool", icon: Tags, x: 25, y: 31 },
+  { id: "quote", label: "Quote Curator", role: "picks real quotes", kind: "agent", icon: Quote, x: 25, y: 43.5 },
+  { id: "pulse", label: "Pulse Writer", role: "writes the pulse", kind: "agent", icon: PenLine, x: 25, y: 57 },
+  { id: "explainer", label: "Explainer Writer", role: "writes the explainer", kind: "agent", icon: FileText, x: 75, y: 57 },
   { id: "qa", label: "QA Critic", role: "checks both drafts", kind: "agent", icon: ShieldCheck, x: 50, y: 70.5 },
-  { id: "publisher", label: "Publisher", role: "prepares two actions", kind: "agent", icon: ClipboardList, x: 50, y: 83 },
-  { id: "gate", label: "Your approval", role: "nothing saves without it", kind: "gate", icon: Stamp, x: 50, y: 95.5 },
-  { id: "saved", label: "Saved", role: "doc entry and email draft", kind: "tool", icon: Save, x: 26, y: 109 },
-  { id: "rejected", label: "Rejected", role: "nothing is saved", kind: "out", icon: Ban, x: 74, y: 109 },
+  { id: "publisher", label: "Publisher", role: "queues 2 actions", kind: "agent", icon: ClipboardList, x: 50, y: 83 },
+  { id: "gate", label: "Your approval", role: "a person decides", kind: "gate", icon: Stamp, x: 50, y: 95.5 },
+  { id: "saved", label: "Approved", role: "Doc + Gmail", kind: "tool", icon: Save, x: 25, y: 109 },
+  { id: "rejected", label: "Rejected", role: "nothing is saved", kind: "out", icon: Ban, x: 75, y: 109 },
 ];
 const EDGES: [string, string][] = [
   ["collector", "theme"],
@@ -82,6 +82,7 @@ export function AgentFlowPreview() {
         statusOf={(id) => (active.has(id) ? "active" : done.has(id) ? "done" : "idle")}
         animate={animate}
         viewH={VIEW_H}
+        cardWidth="12.75rem"
       />
 
       <figcaption className="mt-5 flex items-center gap-2.5 text-sm text-slate-700" aria-live="polite">
