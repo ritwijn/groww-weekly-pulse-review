@@ -17,7 +17,19 @@ export function SendToApprovalButton({ runId }: { runId: string }) {
         toast.error(data.error ?? "Could not send to approval");
         return;
       }
-      toast.success("Sent to approval");
+      toast.success("Sent. The Publisher is preparing the two actions…");
+      // The Publisher runs in the background; follow the run until it reaches approval (about 15 s).
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const poll = await fetch(`/api/runs/${runId}/events?after=999999`, { cache: "no-store" }).catch(() => null);
+        const state = poll?.ok ? ((await poll.json()) as { state?: string }).state : undefined;
+        if (state === "AWAITING_APPROVAL") {
+          toast.success("Ready for approval");
+          router.push(`/runs/${runId}/approve`);
+          return;
+        }
+        if (state === "FAILED" || (state === "NEEDS_ATTENTION" && i > 5)) break;
+      }
       router.refresh();
     });
   };
@@ -28,7 +40,7 @@ export function SendToApprovalButton({ runId }: { runId: string }) {
       disabled={pending}
       className="inline-flex items-center gap-2 rounded bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-[#24315a] disabled:opacity-50"
     >
-      {pending ? "Sending…" : "Send to approval anyway"}
+      {pending ? "Preparing the actions…" : "Send to approval anyway"}
     </button>
   );
 }
