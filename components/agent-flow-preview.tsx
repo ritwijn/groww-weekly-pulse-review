@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Download, FileText, Mail, PenLine, Quote, Search, Shapes, ShieldCheck, Stamp, Tags } from "lucide-react";
+import { Ban, ClipboardList, Download, FileText, PenLine, Quote, Search, Shapes, Save, ShieldCheck, Stamp, Tags } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { AgentGraph, type AgentGraphNode } from "@/components/workflow/agent-graph";
@@ -17,8 +17,8 @@ const NODES: AgentGraphNode[] = [
   { id: "qa", label: "QA Critic", role: "checks both drafts", kind: "agent", icon: ShieldCheck, x: 50, y: 70.5 },
   { id: "publisher", label: "Publisher", role: "prepares two actions", kind: "agent", icon: ClipboardList, x: 50, y: 83 },
   { id: "gate", label: "Your approval", role: "nothing saves without it", kind: "gate", icon: Stamp, x: 50, y: 95.5 },
-  { id: "doc", label: "Google Doc", role: "weekly entry", kind: "out", icon: FileText, x: 26, y: 109 },
-  { id: "email", label: "Gmail draft", role: "never sent", kind: "out", icon: Mail, x: 74, y: 109 },
+  { id: "saved", label: "Saved", role: "doc entry and email draft", kind: "tool", icon: Save, x: 26, y: 109 },
+  { id: "rejected", label: "Rejected", role: "nothing is saved", kind: "out", icon: Ban, x: 74, y: 109 },
 ];
 const EDGES: [string, string][] = [
   ["collector", "theme"],
@@ -31,8 +31,8 @@ const EDGES: [string, string][] = [
   ["explainer", "qa"],
   ["qa", "publisher"],
   ["publisher", "gate"],
-  ["gate", "doc"],
-  ["gate", "email"],
+  ["gate", "saved"],
+  ["gate", "rejected"],
 ];
 const STEPS: { active: string[]; caption: string }[] = [
   { active: ["collector"], caption: "Collecting new reviews from the Play Store and App Store" },
@@ -42,9 +42,9 @@ const STEPS: { active: string[]; caption: string }[] = [
   { active: ["pulse", "explainer"], caption: "Writing the weekly pulse and the fee explainer" },
   { active: ["qa"], caption: "QA Critic checks both drafts" },
   { active: ["publisher"], caption: "Publisher prepares the doc entry and the email" },
-  { active: ["gate"], caption: "Waiting for a person to approve" },
-  { active: ["doc", "email"], caption: "Saving to the Google Doc and Gmail drafts" },
-  { active: [], caption: "Done. The next run is on Monday." },
+  { active: ["gate"], caption: "Waiting for a person to approve or reject" },
+  { active: ["saved"], caption: "Approved: saving to the Google Doc and Gmail drafts. A rejection saves nothing." },
+  { active: [], caption: "Done. The doc entry and the email draft are saved." },
 ];
 const STEP_MS = 1700;
 const HOLD_MS = 2600;

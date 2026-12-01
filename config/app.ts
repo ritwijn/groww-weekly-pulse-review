@@ -81,9 +81,13 @@ export const appConfig = {
   },
 
   schedule: {
-    /** Must match vercel.json. Vercel cron runs in UTC: 03:30 UTC = 09:00 IST. */
+    /**
+     * No cron is scheduled (removed from vercel.json on 2026-12-01): an admin starts each run.
+     * To bring the weekly run back, add `{ "path": "/api/cron/weekly", "schedule": cron }` to vercel.json
+     * (Vercel cron runs in UTC: 03:30 UTC = 09:00 IST).
+     */
     cron: "30 3 * * 1",
-    label: "Mondays, 09:00 IST",
+    label: "when an admin clicks Run now",
     timeZone: "Asia/Kolkata",
   },
 

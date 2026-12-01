@@ -51,7 +51,7 @@ function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
       <section className="grid gap-12 pt-14 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:pt-20">
         <div>
           <h1 className="font-heading text-[clamp(2.4rem,5vw,4.1rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink">
-            Every Monday, AI agents read Groww&rsquo;s reviews and write the product update.
+            Every week, AI agents read Groww&rsquo;s reviews and write the product update.
           </h1>
           <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-slate-700">
             They sort thousands of app-store reviews, find what&rsquo;s going wrong, explain the fee users misread most, and wait for a person to
@@ -63,7 +63,7 @@ function VisitorDashboard({ hasRun }: { hasRun: boolean }) {
                 <HeaderRunNow large />
               </Suspense>
             ) : (
-              <span className="text-sm text-slate-600">The first run is {appConfig.schedule.label}.</span>
+              <span className="text-sm text-slate-600">The first run starts {appConfig.schedule.label}.</span>
             )}
             <Link href="/about" className="text-[15px] font-semibold text-ink underline decoration-line decoration-2 underline-offset-[6px] hover:decoration-ink">
               How it works
@@ -108,7 +108,7 @@ async function Dashboard() {
       <Panel className="p-10 text-center">
         <p className="font-heading text-xl font-semibold">No runs yet</p>
         <p className="mt-2 text-sm text-slate-600">
-          The first run starts {appConfig.schedule.label}, or when an admin clicks Run now. See{" "}
+          The first run starts {appConfig.schedule.label}. See{" "}
           <Link href="/about" className="font-medium text-agent-deep underline underline-offset-4">
             How it works
           </Link>

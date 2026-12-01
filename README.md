@@ -6,7 +6,7 @@ Weekly AI agents that turn Groww app reviews into a product pulse and a sourced 
 
 ## What it does
 
-Every Monday at 09:00 IST (or when an admin clicks **Run now**), a team of AI agents:
+Each week, when an admin clicks **Run now**, a team of AI agents:
 
 1. **Collects** new Groww reviews from the Play Store and the App Store, removes personal details, and stores them.
 2. **Finds themes**: the Theme Analyst defines up to 5 themes; every sampled review is sorted into one; code computes the counts and ranks the top 3.
@@ -114,7 +114,7 @@ Everything done in Google Cloud, and how to revoke it after the demo: [docs/goog
 
 ## Deploying
 
-Push to `main`; Vercel builds and deploys. `vercel.json` schedules the weekly run (`30 3 * * 1` UTC = Monday 09:00 IST; on the Hobby plan it fires within that hour). Apply migrations to production with `DATABASE_URL=<production direct URL> npm run db:migrate`, and load the source library with `DATABASE_URL=<production direct URL> npm run db:seed`.
+Push to `main`; Vercel builds and deploys. No cron is scheduled: an admin starts each run. To bring back an automatic weekly run, add `"crons": [{ "path": "/api/cron/weekly", "schedule": "30 3 * * 1" }]` to `vercel.json` (Monday 09:00 IST). Apply migrations to production with `DATABASE_URL=<production direct URL> npm run db:migrate`, and load the source library with `DATABASE_URL=<production direct URL> npm run db:seed`.
 
 ## Security notes
 

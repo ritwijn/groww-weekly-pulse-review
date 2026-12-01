@@ -32,9 +32,9 @@ Themes are defined fresh each run by the Theme Analyst (5 at most, plus Other). 
 
 ## How to re-run for a new week
 
-- **Automatic:** a Vercel cron starts a run every Monday at 09:00 IST. It fetches the latest reviews from both stores, uses the last 12 weeks, and stops at the approval page.
-- **On demand:** sign in as admin on the live site and click **Run now** (max 2 manual runs a day). Without the passcode, Run now plays back the latest run without calling any model.
+- **Run it:** sign in as admin on the live site and click **Run now** (max 2 runs a day). The run fetches the latest reviews from both stores, uses the last 12 weeks, and stops at the approval page. Without the passcode, Run now plays back the latest run without calling any model.
 - **Approve:** on the Approval page, approve the doc entry and the email draft. Only then are they appended to the Google Doc and saved as a Gmail draft.
+- **Automatic (optional):** the weekly cron is off. Adding it back to `vercel.json` (see the main README) runs it every Monday at 09:00 IST.
 - **Locally:** `npm run pipeline:local` runs the same pipeline against your own database (see [Running locally](../README.md#running-locally)).
 
 ## Screenshots

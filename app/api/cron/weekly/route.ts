@@ -12,7 +12,7 @@ function hasValidCronSecret(request: Request): boolean {
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-/** Weekly trigger from Vercel Cron (Mondays 09:00 IST; see vercel.json). Starts the durable workflow. */
+/** Weekly trigger for Vercel Cron. Not scheduled at the moment (see config/app.ts); runs start from Run now. */
 export async function GET(request: Request) {
   if (!hasValidCronSecret(request)) return jsonError(401, "Unauthorized");
   try {

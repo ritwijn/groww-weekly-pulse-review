@@ -40,7 +40,7 @@ export default function AboutPage() {
       <PageTitle
         eyebrow={<Pill tone="indigo" dot>Architecture</Pill>}
         title="How it works"
-        description="Every Monday at 09:00 IST, a team of AI agents turns Groww's public app reviews into an internal product pulse and a sourced fee explainer. Nothing leaves the app until a person approves it."
+        description="Every week, a team of AI agents turns Groww's public app reviews into an internal product pulse and a sourced fee explainer. Nothing leaves the app until a person approves it."
       />
 
       <Panel aria-labelledby="pipeline" className="mb-8 p-6">

@@ -18,7 +18,7 @@ export default function RunsPage() {
         <h1 className="font-heading text-4xl font-semibold tracking-tight text-ink sm:text-5xl">Runs</h1>
         <p className="mx-auto mt-3 flex items-center justify-center gap-2 text-[15px] text-slate-600">
           <CalendarClock className="size-4 text-emerald-deep" aria-hidden />
-          The agents run every Monday at 09:00 IST. Watch any run play back.
+          Each run is started by an admin. Watch any run play back.
         </p>
       </div>
       <Suspense fallback={<p className="mt-10 text-center text-sm text-slate-500">Loading runs…</p>}>
