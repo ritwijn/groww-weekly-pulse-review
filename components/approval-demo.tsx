@@ -82,14 +82,7 @@ export function ApprovalDemo({
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Google Doc */}
         <div className="relative overflow-hidden rounded-md bg-white shadow-raised ring-1 ring-line">
-          {stage !== "pending" && (
-            <div aria-hidden className="pointer-events-none absolute right-6 top-16 z-10 sm:right-10">
-              <div className="stamp rounded-sm border-[3px] border-double border-stamp px-4 py-1.5 text-center text-stamp opacity-85 mix-blend-multiply">
-                <p className="font-heading text-[1.6rem] font-black leading-tight tracking-[0.14em]">APPROVED</p>
-                <p className="text-[10px] font-semibold tracking-wide">for the Pulse Log</p>
-              </div>
-            </div>
-          )}
+          {stage !== "pending" && <ApprovedStamp label="for the Pulse Log" />}
           <div className="flex items-center justify-between gap-2 border-b border-line bg-slate-50 px-4 py-2.5">
             <p className="flex items-center gap-2 text-sm font-medium text-ink">
               <span className="grid size-6 place-items-center rounded bg-[#4285f4] text-white">
@@ -131,7 +124,8 @@ export function ApprovalDemo({
 
         {/* Gmail draft */}
         {email && (
-          <div className="flex flex-col overflow-hidden rounded-md bg-white shadow-raised ring-1 ring-line">
+          <div className="relative flex flex-col overflow-hidden rounded-md bg-white shadow-raised ring-1 ring-line">
+            {stage !== "pending" && <ApprovedStamp label="for the email draft" delayMs={260} />}
             <div className="flex items-center justify-between gap-2 bg-slate-800 px-4 py-2.5 text-sm text-white">
               <p className="flex items-center gap-2 font-medium">
                 <Mail className="size-4" aria-hidden /> Draft
@@ -180,5 +174,20 @@ function StatusChip({ stage, pending, done, dark }: { stage: Stage; pending: str
     >
       {stage === "writing" ? "Saving…" : pending}
     </span>
+  );
+}
+
+/** The rubber stamp that lands on an approved item, once. */
+function ApprovedStamp({ label, delayMs = 0 }: { label: string; delayMs?: number }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute right-6 top-16 z-10 sm:right-10">
+      <div
+        className="stamp rounded-sm border-[3px] border-double border-stamp px-4 py-1.5 text-center text-stamp opacity-85 mix-blend-multiply"
+        style={{ animationDelay: `${delayMs}ms` }}
+      >
+        <p className="font-heading text-[1.6rem] font-black leading-tight tracking-[0.14em]">APPROVED</p>
+        <p className="text-[10px] font-semibold tracking-wide">{label}</p>
+      </div>
+    </div>
   );
 }
