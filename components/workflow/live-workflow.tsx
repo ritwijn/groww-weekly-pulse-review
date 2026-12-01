@@ -4,7 +4,12 @@ import { Check, ChevronDown, Gavel, GitFork, Pause, Play, RotateCcw, X } from "l
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { APPROVAL_CONTINUE_EVENT, APPROVAL_GATE_EVENT, PLAYBACK_END_EVENT, PLAYBACK_STEP_EVENT } from "@/components/playback-events";
+import {
+  APPROVAL_CONTINUE_EVENT,
+  APPROVAL_GATE_EVENT,
+  PLAYBACK_END_EVENT,
+  PLAYBACK_STEP_EVENT,
+} from "@/components/playback-events";
 import {
   AGENT_LABEL,
   decisionsFrom,
@@ -100,7 +105,10 @@ export function LiveWorkflow({
   }, [active, runId]);
 
   // In an autoplayed run, playback waits at the human gate until the visitor approves (no real action).
-  const gateIndex = useMemo(() => (autoplay ? events.findIndex((e) => e.type === "approval.decided") : -1), [autoplay, events]);
+  const gateIndex = useMemo(
+    () => (autoplay ? events.findIndex((e) => e.type === "approval.decided") : -1),
+    [autoplay, events],
+  );
   const [gatePassed, setGatePassed] = useState(false);
   const atGate = gateIndex >= 0 && replayAt === gateIndex && !gatePassed;
   useEffect(() => {
@@ -115,14 +123,24 @@ export function LiveWorkflow({
   const isPlaying = playing && replayAt !== null && replayAt < events.length && !atGate;
   useEffect(() => {
     if (!isPlaying || replayAt === null) return;
-    const t = setTimeout(() => setReplayAt((i) => (i === null ? null : i + 1)), (delays[replayAt] ?? 100) / speed);
+    const t = setTimeout(
+      () => setReplayAt((i) => (i === null ? null : i + 1)),
+      (delays[replayAt] ?? 100) / speed,
+    );
     return () => clearTimeout(t);
   }, [isPlaying, replayAt, speed, delays]);
 
   // Tell the page (PlaybackStage) once an autoplayed run reaches its last event, so it can show the results.
   const announced = useRef(false);
   useEffect(() => {
-    if (!autoplay || announced.current || replayAt === null || events.length === 0 || replayAt < events.length) return;
+    if (
+      !autoplay ||
+      announced.current ||
+      replayAt === null ||
+      events.length === 0 ||
+      replayAt < events.length
+    )
+      return;
     announced.current = true;
     window.dispatchEvent(new Event(PLAYBACK_END_EVENT));
   }, [autoplay, replayAt, events.length]);
@@ -138,7 +156,9 @@ export function LiveWorkflow({
 
   const models = useMemo(() => {
     const m: Record<string, string> = {};
-    for (const e of events) if (e.type === "agent.started" && e.payload.model) m[e.agentId] = String(e.payload.model).split("/").pop()!;
+    for (const e of events)
+      if (e.type === "agent.started" && e.payload.model)
+        m[e.agentId] = String(e.payload.model).split("/").pop()!;
     return m;
   }, [events]);
 
@@ -170,7 +190,17 @@ export function LiveWorkflow({
           )}
         </button>
         <span className="inline-flex items-center gap-1.5 rounded bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-line">
-          <span aria-hidden className={cn("size-2 rounded-full", active ? "bg-red-500 animate-pulse-dot" : replaying ? "bg-agent animate-pulse-dot" : "bg-slate-400")} />
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 rounded-full",
+              active
+                ? "bg-red-500 animate-pulse-dot"
+                : replaying
+                  ? "bg-agent animate-pulse-dot"
+                  : "bg-slate-400",
+            )}
+          />
           {active ? "LIVE" : atGate ? "WAITING FOR APPROVAL" : replaying ? "RUNNING" : "RUN COMPLETE"}
         </span>
         <span className="font-mono text-sm text-ink" aria-live="polite">
@@ -187,17 +217,26 @@ export function LiveWorkflow({
             setReplayAt(Number(e.target.value));
           }}
           aria-label="Playback position"
-          style={{ background: `linear-gradient(to right, #00b386 ${events.length ? (position / events.length) * 100 : 0}%, #e2e8f0 0)` }}
+          style={{
+            background: `linear-gradient(to right, #00b386 ${events.length ? (position / events.length) * 100 : 0}%, #e2e8f0 0)`,
+          }}
           className="h-1.5 min-w-40 flex-1 cursor-pointer appearance-none rounded-full disabled:cursor-default [&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:size-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-emerald-deep [&::-webkit-slider-thumb]:shadow-[0_0_0_4px_rgba(0,179,134,0.18)]"
         />
-        <div className="flex rounded-full bg-slate-100 p-0.5 text-xs" role="group" aria-label="Playback speed">
+        <div
+          className="flex rounded-full bg-slate-100 p-0.5 text-xs"
+          role="group"
+          aria-label="Playback speed"
+        >
           {[1, 2, 4].map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setSpeed(s)}
               aria-pressed={speed === s}
-              className={cn("rounded px-2.5 py-1 font-semibold", speed === s ? "bg-white text-ink shadow-sm" : "text-slate-500")}
+              className={cn(
+                "rounded px-2.5 py-1 font-semibold",
+                speed === s ? "bg-white text-ink shadow-sm" : "text-slate-500",
+              )}
             >
               {s}×
             </button>
@@ -205,10 +244,22 @@ export function LiveWorkflow({
         </div>
       </div>
 
-      <Topology states={states} models={models} approveHref={approveHref} onOpen={setOpenNode} decisions={decisionsFrom(visible)} />
+      <Topology
+        states={states}
+        models={models}
+        approveHref={approveHref}
+        onOpen={setOpenNode}
+        decisions={decisionsFrom(visible)}
+      />
       {!autoplay && <Timeline events={visible} />}
       {openNode && (
-        <NodeDrawer nodeId={openNode} events={eventsFor(openNode, visible)} state={states[openNode]} model={models[openNode]} onClose={() => setOpenNode(null)} />
+        <NodeDrawer
+          nodeId={openNode}
+          events={eventsFor(openNode, visible)}
+          state={states[openNode]}
+          model={models[openNode]}
+          onClose={() => setOpenNode(null)}
+        />
       )}
     </div>
   );
@@ -217,7 +268,8 @@ export function LiveWorkflow({
 /** Maps node states to the four steps: collect, find themes, write, approve (4 = all done). */
 function stepFor(states: Record<string, NodeState>, atGate: boolean): number {
   const st = (id: string) => states[id]?.status;
-  const started = (...ids: string[]) => ids.some((id) => st(id) === "running" || st(id) === "done" || st(id) === "waiting");
+  const started = (...ids: string[]) =>
+    ids.some((id) => st(id) === "running" || st(id) === "done" || st(id) === "waiting");
   if (st("mcp-executor") === "done" && !atGate) return 4;
   if (atGate || started("admin", "mcp-executor")) return 3;
   if (started("pulse-writer", "explainer-writer", "qa-critic", "publisher")) return 2;
@@ -227,7 +279,17 @@ function stepFor(states: Record<string, NodeState>, atGate: boolean): number {
 
 /* ---------- Topology ---------- */
 
-function NodeCard({ id, states, models, onOpen }: { id: string; states: Record<string, NodeState>; models: Record<string, string>; onOpen: (id: string) => void }) {
+function NodeCard({
+  id,
+  states,
+  models,
+  onOpen,
+}: {
+  id: string;
+  states: Record<string, NodeState>;
+  models: Record<string, string>;
+  onOpen: (id: string) => void;
+}) {
   const node = NODES.find((n) => n.id === id)!;
   const s = states[id] ?? { status: "idle" as NodeStatus };
   const pill = statusPill[s.status];
@@ -247,20 +309,31 @@ function NodeCard({ id, states, models, onOpen }: { id: string; states: Record<s
             aria-hidden
             className={cn(
               "size-2 rounded-full",
-              node.kind === "Agent" ? "bg-agent" : node.kind === "Human gate" ? "bg-gate" : "bg-emerald-brand",
+              node.kind === "Agent"
+                ? "bg-agent"
+                : node.kind === "Human gate"
+                  ? "bg-gate"
+                  : "bg-emerald-brand",
               s.status === "running" && "animate-pulse-dot",
             )}
           />
           {node.label}
         </p>
-        <span className={cn("inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset transition-colors duration-300", pill.cls)}>
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset transition-colors duration-300",
+            pill.cls,
+          )}
+        >
           {s.status === "done" && <Check className="pop-in size-3" aria-hidden />}
           {pill.text}
         </span>
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
         <span>{node.kind}</span>
-        {models[id] && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{models[id]}</span>}
+        {models[id] && (
+          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{models[id]}</span>
+        )}
       </p>
       {s.detail && <p className="mt-1.5 line-clamp-2 text-xs text-slate-600">{s.detail}</p>}
       {(s.tokens || s.durationMs) && (
@@ -274,13 +347,21 @@ function NodeCard({ id, states, models, onOpen }: { id: string; states: Record<s
   );
 }
 
-const dashCls = (s: LinkState) => (s === "flow" ? "connector-flow" : s === "idle" ? "[stroke-dasharray:4_4]" : "");
+const dashCls = (s: LinkState) =>
+  s === "flow" ? "connector-flow" : s === "idle" ? "[stroke-dasharray:4_4]" : "";
 
 /** Fixed-size arrowhead, drawn separately so stretched lines never distort it. */
 function ArrowHead({ state, className }: { state: LinkState; className?: string }) {
   return (
     <svg className={cn("size-3", className)} viewBox="0 0 12 12" aria-hidden>
-      <path d="M2 3 L6 9 L10 3" fill="none" stroke={linkStroke[state]} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M2 3 L6 9 L10 3"
+        fill="none"
+        stroke={linkStroke[state]}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -290,7 +371,16 @@ function VLink({ state, grow }: { state: LinkState; grow?: boolean }) {
   return (
     <div className={cn("flex flex-col items-center", grow ? "min-h-7 flex-1" : "h-7")} aria-hidden>
       <svg className="w-0.5 flex-1 overflow-visible" preserveAspectRatio="none" viewBox="0 0 2 10">
-        <line x1="1" y1="0" x2="1" y2="10" stroke={linkStroke[state]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(state)} />
+        <line
+          x1="1"
+          y1="0"
+          x2="1"
+          y2="10"
+          stroke={linkStroke[state]}
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+          className={dashCls(state)}
+        />
       </svg>
       <ArrowHead state={state} className="-mt-1" />
     </div>
@@ -298,15 +388,48 @@ function VLink({ state, grow }: { state: LinkState; grow?: boolean }) {
 }
 
 /** Fork (one into two) or join (two into one) between full-width rows. */
-function Branch({ kind, left, right, out }: { kind: "fork" | "join"; left: LinkState; right: LinkState; out?: LinkState }) {
+function Branch({
+  kind,
+  left,
+  right,
+  out,
+}: {
+  kind: "fork" | "join";
+  left: LinkState;
+  right: LinkState;
+  out?: LinkState;
+}) {
   const l = kind === "fork" ? "M50 0 V18 H25 V40" : "M25 0 V20 H50";
   const r = kind === "fork" ? "M50 0 V18 H75 V40" : "M75 0 V20 H50";
   return (
     <div className="relative hidden h-12 md:block" aria-hidden>
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 40" preserveAspectRatio="none">
-        <path d={l} fill="none" stroke={linkStroke[left]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(left)} />
-        <path d={r} fill="none" stroke={linkStroke[right]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(right)} />
-        {kind === "join" && <path d="M50 20 V40" fill="none" stroke={linkStroke[out ?? "idle"]} strokeWidth="2" vectorEffect="non-scaling-stroke" className={dashCls(out ?? "idle")} />}
+        <path
+          d={l}
+          fill="none"
+          stroke={linkStroke[left]}
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+          className={dashCls(left)}
+        />
+        <path
+          d={r}
+          fill="none"
+          stroke={linkStroke[right]}
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+          className={dashCls(right)}
+        />
+        {kind === "join" && (
+          <path
+            d="M50 20 V40"
+            fill="none"
+            stroke={linkStroke[out ?? "idle"]}
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+            className={dashCls(out ?? "idle")}
+          />
+        )}
       </svg>
       {kind === "fork" ? (
         <>
@@ -338,23 +461,46 @@ function Topology({
   const into = (id: string) => linkInto(st(id), id === "admin");
   const gate = states.admin ?? { status: "idle" as NodeStatus };
   const card = (id: string) => <NodeCard id={id} states={states} models={models} onOpen={onOpen} />;
-  const branchReady = (last: string): LinkState => (st(last) === "done" ? "done" : st(last) === "failed" ? "failed" : "idle");
+  const branchReady = (last: string): LinkState =>
+    st(last) === "done" ? "done" : st(last) === "failed" ? "failed" : "idle";
 
   return (
-    <section aria-label="Agent graph" className="rounded-md bg-white ring-1 ring-black/[0.04] p-6 shadow-card">
+    <section
+      aria-label="Agent graph"
+      className="rounded-md bg-white ring-1 ring-black/[0.04] p-6 shadow-card"
+    >
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 font-heading text-lg font-semibold text-ink">
-            <GitFork className="size-5 text-emerald-deep" aria-hidden /> Agent state machine &amp; parallel branches
+            <GitFork className="size-5 text-emerald-deep" aria-hidden /> Agent state machine &amp; parallel
+            branches
           </h3>
-          <p className="mt-0.5 text-xs text-slate-500">Click any node for its reasoning and tool calls. Counts and checks are code; agents choose their own tool calls.</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Click any node for its reasoning and tool calls. Counts and checks are code; agents choose their
+            own tool calls.
+          </p>
         </div>
         <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-emerald-brand" aria-hidden />Tool step</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-agent" aria-hidden />AI agent</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-gate" aria-hidden />Human gate</span>
-          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-agent" aria-hidden />flowing</span>
-          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 rounded bg-emerald-deep" aria-hidden />done</span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-emerald-brand" aria-hidden />
+            Tool step
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-agent" aria-hidden />
+            AI agent
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-gate" aria-hidden />
+            Human gate
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-0.5 w-4 rounded bg-agent" aria-hidden />
+            flowing
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="h-0.5 w-4 rounded bg-emerald-deep" aria-hidden />
+            done
+          </span>
         </div>
       </div>
 
@@ -385,7 +531,12 @@ function Topology({
         </div>
       </div>
 
-      <Branch kind="join" left={branchReady("pulse-writer")} right={branchReady("explainer-writer")} out={into("qa-critic")} />
+      <Branch
+        kind="join"
+        left={branchReady("pulse-writer")}
+        right={branchReady("explainer-writer")}
+        out={into("qa-critic")}
+      />
       <div className="md:hidden">
         <VLink state={into("qa-critic")} />
       </div>
@@ -400,7 +551,11 @@ function Topology({
           onClick={() => onOpen("admin")}
           className={cn(
             "w-full rounded-md p-5 text-left ring-1 transition duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            gate.status === "waiting" ? "gate-waiting bg-amber-50 ring-amber-300" : gate.status === "done" ? "bg-emerald-50/60 ring-emerald-200" : "bg-white ring-line",
+            gate.status === "waiting"
+              ? "gate-waiting bg-amber-50 ring-amber-300"
+              : gate.status === "done"
+                ? "bg-emerald-50/60 ring-emerald-200"
+                : "bg-white ring-line",
           )}
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -410,11 +565,17 @@ function Topology({
               </span>
               <div>
                 <p className="font-heading text-base font-semibold text-ink">Human approval gate</p>
-                <p className="text-xs text-slate-600">{gate.detail ?? "MCP actions stay queued until an admin approves each one."}</p>
+                <p className="text-xs text-slate-600">
+                  {gate.detail ?? "MCP actions stay queued until an admin approves each one."}
+                </p>
               </div>
             </div>
             {approveHref && gate.status === "waiting" && (
-              <Link href={approveHref} onClick={(e) => e.stopPropagation()} className="rounded bg-ink px-3 py-1.5 text-xs font-semibold text-white ">
+              <Link
+                href={approveHref}
+                onClick={(e) => e.stopPropagation()}
+                className="rounded bg-ink px-3 py-1.5 text-xs font-semibold text-white "
+              >
                 Review &amp; approve
               </Link>
             )}
@@ -424,7 +585,11 @@ function Topology({
 
       {/* After the gate the run forks: approved actions go to MCP; rejected ones stop with nothing written. */}
       <div className="mx-auto max-w-3xl">
-        <Branch kind="fork" left={decisions.approved.length ? into("mcp-executor") : "idle"} right={decisions.rejected.length ? "stopped" : "idle"} />
+        <Branch
+          kind="fork"
+          left={decisions.approved.length ? into("mcp-executor") : "idle"}
+          right={decisions.rejected.length ? "stopped" : "idle"}
+        />
         <div className="grid gap-4 md:grid-cols-2">
           <div>
             <p className="mb-2 text-xs font-semibold text-emerald-deep md:text-center">Approved</p>
@@ -438,29 +603,35 @@ function Topology({
             <div
               className={cn(
                 "rounded-md border-2 p-3.5 transition-colors duration-300",
-                decisions.rejected.length ? "border-ink bg-white" : "border-dashed border-slate-200 bg-white/70",
+                decisions.rejected.length
+                  ? "border-ink bg-white"
+                  : "border-dashed border-slate-200 bg-white/70",
               )}
             >
               <div className="flex items-start justify-between gap-2">
                 <p className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <span aria-hidden className="size-2 bg-ink" />
-                  Nothing is written
+                  Nothing is saved
                 </p>
                 <span
                   className={cn(
                     "shrink-0 rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset",
-                    decisions.rejected.length ? "bg-slate-900 text-white ring-slate-900" : "bg-slate-100 text-slate-500 ring-slate-200",
+                    decisions.rejected.length
+                      ? "bg-ink text-white ring-ink"
+                      : "bg-slate-100 text-slate-500 ring-slate-200",
                   )}
                 >
-                  {decisions.rejected.length ? "Stopped" : "Not taken"}
+                  {decisions.rejected.length ? "Stopped" : "Not used"}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-slate-500">End of the run</p>
-              <p className="mt-1.5 text-xs text-slate-600">
-                {decisions.rejected.length
-                  ? `${decisions.rejected.map((a) => (a === "doc" ? "Doc entry" : "Email draft")).join(" and ")} rejected. Nothing is saved for ${decisions.rejected.length > 1 ? "them" : "it"}.`
-                  : "A rejected action stops here and nothing is saved."}
-              </p>
+              {decisions.rejected.length > 0 && (
+                <p className="mt-1.5 text-xs text-slate-600">
+                  {decisions.rejected
+                    .map((a) => (a === "doc" ? "The doc entry" : "The email draft"))
+                    .join(" and ")}{" "}
+                  {decisions.rejected.length > 1 ? "were" : "was"} rejected.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -471,7 +642,19 @@ function Topology({
 
 /* ---------- Node drawer ---------- */
 
-function NodeDrawer({ nodeId, events, state, model, onClose }: { nodeId: string; events: LiveEvent[]; state?: NodeState; model?: string; onClose: () => void }) {
+function NodeDrawer({
+  nodeId,
+  events,
+  state,
+  model,
+  onClose,
+}: {
+  nodeId: string;
+  events: LiveEvent[];
+  state?: NodeState;
+  model?: string;
+  onClose: () => void;
+}) {
   const node = NODES.find((n) => n.id === nodeId)!;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -480,36 +663,72 @@ function NodeDrawer({ nodeId, events, state, model, onClose }: { nodeId: string;
   }, [onClose]);
   const s = state ?? { status: "idle" as NodeStatus };
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={`${node.label} details`}>
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-ink/20 backdrop-blur-[2px] animate-in fade-in" />
+    <div
+      className="fixed inset-0 z-50 flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${node.label} details`}
+    >
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className="absolute inset-0 bg-ink/20 backdrop-blur-[2px] animate-in fade-in"
+      />
       <aside className="relative flex h-full w-full max-w-xl flex-col bg-white shadow-2xl animate-in slide-in-from-right duration-200">
         <header className="flex items-start justify-between gap-3 border-b border-line p-5">
           <div>
             <p className="text-[11px] font-semibold text-slate-500">{node.kind}</p>
             <h2 className="font-heading text-xl font-semibold text-ink">{node.label}</h2>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <span className={cn("rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset", statusPill[s.status].cls)}>{statusPill[s.status].text}</span>
+              <span
+                className={cn(
+                  "rounded px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset",
+                  statusPill[s.status].cls,
+                )}
+              >
+                {statusPill[s.status].text}
+              </span>
               {model && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">{model}</span>}
               {s.tokens ? <span className="font-mono">{s.tokens.toLocaleString("en-IN")} tokens</span> : null}
               {s.durationMs ? <span className="font-mono">{Math.round(s.durationMs / 1000)} s</span> : null}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close details">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            aria-label="Close details"
+          >
             <X className="size-5" />
           </button>
         </header>
         <ol className="flex-1 space-y-3 overflow-y-auto p-5">
-          {events.length === 0 && <li className="text-sm text-slate-500">Nothing recorded for this step yet.</li>}
+          {events.length === 0 && (
+            <li className="text-sm text-slate-500">Nothing recorded for this step yet.</li>
+          )}
           {events.map((e) => (
-            <li key={e.seq} className="rounded-md bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1">
+            <li
+              key={e.seq}
+              className="rounded-md bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1"
+            >
               <p className="mb-1 flex items-center justify-between gap-2 text-[11px]">
                 <span className="font-semibold text-agent-deep">{typeLabel[e.type] ?? e.type}</span>
-                <span className="font-mono text-slate-400">{new Date(e.createdAt).toLocaleTimeString("en-IN", { hour12: false, timeZone: "Asia/Kolkata" })}</span>
+                <span className="font-mono text-slate-400">
+                  {new Date(e.createdAt).toLocaleTimeString("en-IN", {
+                    hour12: false,
+                    timeZone: "Asia/Kolkata",
+                  })}
+                </span>
               </p>
               {e.type === "agent.thinking" ? (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{String(e.payload.text ?? "")}</p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                  {String(e.payload.text ?? "")}
+                </p>
               ) : (
-                <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 text-xs leading-relaxed text-slate-300">{JSON.stringify(e.payload, null, 2)}</pre>
+                <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 text-xs leading-relaxed text-slate-300">
+                  {JSON.stringify(e.payload, null, 2)}
+                </pre>
               )}
             </li>
           ))}
@@ -551,7 +770,9 @@ function summary(e: LiveEvent): string {
     case "tool.called":
       return `${p.tool}(${JSON.stringify(p.input ?? {}).slice(0, 120)})`;
     case "tool.result":
-      return p.error ? `${p.tool ?? "tool"} → error: ${p.error}` : `${p.tool} → ${JSON.stringify(p.output ?? p).slice(0, 140)}`;
+      return p.error
+        ? `${p.tool ?? "tool"} → error: ${p.error}`
+        : `${p.tool} → ${JSON.stringify(p.output ?? p).slice(0, 140)}`;
     case "agent.handoff":
       return `→ ${p.to}${p.fee ? ` · ${p.fee} (${p.mentions} mentions)` : ""}`;
     case "agent.finished":
@@ -568,7 +789,11 @@ function summary(e: LiveEvent): string {
 }
 
 const rowTone = (e: LiveEvent) =>
-  e.type === "agent.failed" ? "bg-red-50" : e.type === "qa.revision_requested" || e.type === "approval.requested" || e.type === "warning" ? "bg-amber-50/70" : "";
+  e.type === "agent.failed"
+    ? "bg-red-50"
+    : e.type === "qa.revision_requested" || e.type === "approval.requested" || e.type === "warning"
+      ? "bg-amber-50/70"
+      : "";
 
 const TIMELINE_PREVIEW = 40;
 
@@ -584,16 +809,28 @@ export function Timeline({ events, defaultOpen = true }: { events: LiveEvent[]; 
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={cn("flex w-full items-center justify-between gap-3 px-5 py-3 text-left", open && "border-b border-line")}
+        className={cn(
+          "flex w-full items-center justify-between gap-3 px-5 py-3 text-left",
+          open && "border-b border-line",
+        )}
       >
         <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
           Event timeline
-          <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">{events.length} events</span>
+          <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 ring-1 ring-emerald-200">
+            {events.length} events
+          </span>
         </h3>
         <span className="flex items-center gap-3 text-xs font-semibold text-agent-deep">
-          {open && <span className="hidden text-xs font-normal text-slate-500 sm:inline">Newest first. Open a row to see its data.</span>}
+          {open && (
+            <span className="hidden text-xs font-normal text-slate-500 sm:inline">
+              Newest first. Open a row to see its data.
+            </span>
+          )}
           {open ? "Hide" : "Show"}
-          <ChevronDown className={cn("size-4 transition-transform duration-200", open && "rotate-180")} aria-hidden />
+          <ChevronDown
+            className={cn("size-4 transition-transform duration-200", open && "rotate-180")}
+            aria-hidden
+          />
         </span>
       </button>
       {!open ? null : events.length === 0 ? (
@@ -601,26 +838,49 @@ export function Timeline({ events, defaultOpen = true }: { events: LiveEvent[]; 
       ) : (
         <ol className="divide-y divide-line text-sm">
           {shown.map((e) => (
-            <li key={e.seq} className={cn("px-5 py-2 animate-in fade-in slide-in-from-top-1 duration-300", rowTone(e))}>
+            <li
+              key={e.seq}
+              className={cn("px-5 py-2 animate-in fade-in slide-in-from-top-1 duration-300", rowTone(e))}
+            >
               <details>
                 <summary className="flex cursor-pointer list-none items-baseline gap-3 [&::-webkit-details-marker]:hidden">
                   <span className="w-20 shrink-0 text-xs text-slate-500">
-                    {new Date(e.createdAt).toLocaleTimeString("en-IN", { hour12: false, timeZone: "Asia/Kolkata" })}
+                    {new Date(e.createdAt).toLocaleTimeString("en-IN", {
+                      hour12: false,
+                      timeZone: "Asia/Kolkata",
+                    })}
                   </span>
                   <span className="w-32 shrink-0">
-                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-agent-deep">{AGENT_LABEL[e.agentId] ?? e.agentId}</span>
+                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-semibold text-agent-deep">
+                      {AGENT_LABEL[e.agentId] ?? e.agentId}
+                    </span>
                   </span>
-                  <span className="w-28 shrink-0 text-[11px] text-slate-500">{typeLabel[e.type] ?? e.type}</span>
-                  <span className={cn("line-clamp-2 min-w-0 text-slate-700", e.type === "agent.failed" && "text-red-700")}>{summary(e)}</span>
+                  <span className="w-28 shrink-0 text-[11px] text-slate-500">
+                    {typeLabel[e.type] ?? e.type}
+                  </span>
+                  <span
+                    className={cn(
+                      "line-clamp-2 min-w-0 text-slate-700",
+                      e.type === "agent.failed" && "text-red-700",
+                    )}
+                  >
+                    {summary(e)}
+                  </span>
                 </summary>
-                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-ink p-3 font-mono text-xs text-slate-300">{JSON.stringify(e.payload, null, 2)}</pre>
+                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-ink p-3 font-mono text-xs text-slate-300">
+                  {JSON.stringify(e.payload, null, 2)}
+                </pre>
               </details>
             </li>
           ))}
         </ol>
       )}
       {open && hidden > 0 && (
-        <button type="button" onClick={() => setShowAll(true)} className="w-full border-t border-line bg-slate-50 px-5 py-2 text-left text-xs font-semibold text-agent-deep hover:bg-slate-100">
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="w-full border-t border-line bg-slate-50 px-5 py-2 text-left text-xs font-semibold text-agent-deep hover:bg-slate-100"
+        >
           Show all {events.length} events ({hidden} earlier)
         </button>
       )}
