@@ -26,7 +26,7 @@ This is the build plan: what to build, in what order, which files each step touc
 | P7 Approval + MCP | Done; both MCP actions executed on a real run. Proposals are checked against the MCP input schema before approval (after a 200-char limit rejected a doc entry) |
 | P7b Google targets | Done (optional): MCP tools mirror to a Google Doc and Gmail drafts when `GOOGLE_*` is set |
 | P8 Hardening | Done (headers, guard tests, route checks, Gmail endpoint pinned to drafts.create) |
-| P9 Deliverables | Done: production run of 2026-11-30 (`4c2931df`) approved; `deliverables/` holds the pulse, explainer, doc entry, email draft, reviews CSV, sources and screenshots. Demo video optional |
+| P9 Deliverables | Done: production run of 2026-12-01 (`eee0e201`, all 2,908 analyzable reviews classified) approved; `deliverables/` holds the pulse, explainer, doc entry, email draft, reviews CSV, sources and screenshots. Demo video optional |
 
 ## 0. Phase Overview
 
@@ -376,7 +376,7 @@ Renderers in `lib/render/`: `pulseToMarkdown`, `explainerToMarkdown` (PRD templa
 | D2 Weekly pulse | Download from the latest run → `deliverables/weekly_pulse_<date>.md` |
 | D3 Doc snippet | Screenshot of `/pulse-log` → `deliverables/pulse_log.png` |
 | D4 Email draft | Screenshot + text export of `/drafts/<id>` → `deliverables/email_draft.{png,md}` |
-| D5 Reviews CSV | Export from the run → `deliverables/reviews_sample.csv` |
+| D5 Reviews CSV | Export from the run → `deliverables/reviews_analyzed.csv` |
 | D6 Sources | 4–6 URLs listed in the README + on the run page |
 | D7 README | How to run locally + deploy; env vars; **where MCP approval happens** (`/runs/[id]/approve` → decision route → `executeMcp`); **the identified fee issue** with evidence counts; architecture link; security notes |
 

@@ -41,14 +41,14 @@ Agents never hold MCP tools. The Publisher agent can only *queue* proposals; a s
 
 ## Identified fee issue
 
-**Brokerage vs. the total charged per trade** (91 fee mentions in the 12-week window; production run of 30 Nov 2026). Users think the full amount taken per trade (e.g. ₹110 or ₹200 per order) is Groww's brokerage. That total also includes statutory charges such as STT, exchange fees, GST and stamp duty, which the order screen doesn't show clearly. The About page always shows the latest run's fee issue.
+**Brokerage: the per-order charge vs. the total charged per trade** (90 fee mentions in the 12-week window; production run of 1 Dec 2026). Users think Groww's brokerage alone is ₹50–₹200+ per trade. Brokerage is a capped per-order fee (₹20 or 0.1%, minimum ₹5, for equity); the bigger totals add statutory charges (STT, exchange charges, GST, stamp duty) and MTF costs. The About page always shows the latest run's fee issue.
 
 ## Sources
 
 Cited in this week's explainer:
 
-1. https://groww.in/pricing
-2. https://groww.in/calculators/brokerage-calculator
+1. https://groww.in/pricing/stocks
+2. https://groww.in/pricing/futures-and-options
 
 Also in the curated source library (`data/sources.seed.json`, verified 2026-11-30):
 
@@ -127,15 +127,15 @@ Push to `main`; Vercel builds and deploys. `vercel.json` schedules the weekly ru
 
 ## Deliverables
 
-Everything from the production run of 30 Nov 2026 is in [`deliverables/`](deliverables/README.md).
+Everything from the production run of 1 Dec 2026 is in [`deliverables/`](deliverables/README.md).
 
 | # | Deliverable | Where |
 |---|---|---|
 | D1 | Working prototype | https://groww-weekly-pulse-review-rho.vercel.app (click **Run now**) · [demo video (2:52)](deliverables/demo.mp4) |
-| D2 | Weekly product pulse | [`deliverables/weekly_pulse_2026-11-30.md`](deliverables/weekly_pulse_2026-11-30.md) |
+| D2 | Weekly product pulse | [`deliverables/weekly_pulse_2026-12-01.md`](deliverables/weekly_pulse_2026-12-01.md), fee explainer [`deliverables/fee_explainer_2026-12-01.md`](deliverables/fee_explainer_2026-12-01.md) |
 | D3 | Notes/Doc snippet | [`deliverables/pulse_log_entry.md`](deliverables/pulse_log_entry.md), [screenshot](deliverables/screenshots/04_pulse_log_entry.png), live [/pulse-log](https://groww-weekly-pulse-review-rho.vercel.app/pulse-log) |
 | D4 | Email draft | [`deliverables/email_draft.md`](deliverables/email_draft.md), [screenshot](deliverables/screenshots/05_email_draft.png), live [/drafts](https://groww-weekly-pulse-review-rho.vercel.app/drafts) |
-| D5 | Reviews CSV | [`deliverables/reviews_sample.csv`](deliverables/reviews_sample.csv) (the 1,500 classified reviews); full datasets at [/reviews](https://groww-weekly-pulse-review-rho.vercel.app/reviews) and `data/reviews.seed.csv` |
+| D5 | Reviews CSV | [`deliverables/reviews_analyzed.csv`](deliverables/reviews_analyzed.csv) (all 2,908 analyzed reviews, each with its theme); full datasets at [/reviews](https://groww-weekly-pulse-review-rho.vercel.app/reviews) and `data/reviews.seed.csv` |
 | D6 | Source list | [Sources](#sources) above and [`deliverables/sources.md`](deliverables/sources.md) |
 | D7 | This README | — |
 

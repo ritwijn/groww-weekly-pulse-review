@@ -370,7 +370,7 @@ groww-weekly-pulse-review/
 ├── prompts/                        # agent system prompts
 ├── data/sources.seed.json          # curated source library
 ├── data/reviews.seed.csv           # initial dataset (PII-scrubbed), loaded by `npm run db:seed`; also downloadable
-├── deliverables/                   # committed copies: pulse.md, reviews_sample.csv, screenshots
+├── deliverables/                   # committed copies: pulse.md, reviews_analyzed.csv, screenshots
 ├── tests/                          # unit, integration, e2e
 └── docs/
     ├── problemstatement.txt
