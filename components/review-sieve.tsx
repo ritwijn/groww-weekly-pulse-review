@@ -1,8 +1,11 @@
 import type { Insights } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 
-/** Colours for themes, in rank order: problems first, then requests and praise. */
-export const THEME_COLORS = ["#E11D48", "#F97316", "#0EA5E9", "#8B5CF6", "#00B386"];
+/** Colours by what a theme is: problems are warm, requests blue, praise green. */
+const PROBLEM_COLORS = ["#E11D48", "#F97316", "#D946EF", "#B45309"];
+const REQUEST_COLORS = ["#0EA5E9", "#6366F1"];
+const PRAISE_COLORS = ["#00B386", "#65A30D"];
+export const THEME_COLORS = PROBLEM_COLORS;
 const OTHER = "#94A3B8";
 const GENERIC = "#CBD5E1";
 const SHORT = "#E2E8F0";
@@ -33,11 +36,16 @@ export function sieveGroups(ins: Insights): {
   const classified = ins.themes.reduce((t, th) => t + th.count, 0) || 1;
   const scale = analyzed / classified;
   const ranked = [...ins.themes].filter((t) => t.kind !== "other").sort((a, b) => b.count - a.count);
-  const themed: SieveGroup[] = ranked.map((t, i) => ({
+  const used = { problem: 0, request: 0, praise: 0 };
+  const colorFor = (kind: "problem" | "request" | "praise") => {
+    const palette = kind === "problem" ? PROBLEM_COLORS : kind === "request" ? REQUEST_COLORS : PRAISE_COLORS;
+    return palette[used[kind]++ % palette.length];
+  };
+  const themed: SieveGroup[] = ranked.map((t) => ({
     key: t.id,
     label: t.label,
     count: t.count * scale,
-    color: THEME_COLORS[i % THEME_COLORS.length],
+    color: colorFor(t.kind === "other" ? "problem" : t.kind),
     note: `${t.sharePct}%`,
   }));
   const other = ins.themes.find((t) => t.kind === "other");
@@ -127,7 +135,7 @@ export function ReviewSieve({
       note: leftOut.map((g) => `${n(g.count)} ${g.label.toLowerCase()}`).join(", "),
       color: "#94A3B8",
     },
-    { label: "Themes", value: String(themeCount), note: "top 3 in the weekly pulse", color: THEME_COLORS[0] },
+    { label: "Themes", value: String(themeCount), note: "top 3 in the weekly pulse", color: "#6366F1" },
     {
       label: "Fee evidence",
       value: n(insights.fee_issue.mention_count),
@@ -138,9 +146,9 @@ export function ReviewSieve({
 
   return (
     <div className={cn("space-y-8", className)}>
-      <dl className="grid grid-cols-2 divide-line overflow-hidden rounded-[22px] bg-white shadow-card ring-1 ring-black/[0.04] lg:grid-cols-4 lg:divide-x [&>div:nth-child(-n+2)]:border-b [&>div:nth-child(-n+2)]:border-line lg:[&>div:nth-child(-n+2)]:border-b-0 [&>div:nth-child(odd)]:border-r [&>div:nth-child(odd)]:border-line lg:[&>div:nth-child(odd)]:border-r-0">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[22px] bg-line shadow-card ring-1 ring-black/[0.04] lg:grid-cols-4">
         {stats.map((st) => (
-          <div key={st.label} className="p-5 sm:p-6">
+          <div key={st.label} className="bg-white p-5 sm:p-6">
             <dt className="flex items-center gap-2 text-sm font-medium text-slate-600">
               <span aria-hidden className="size-2.5 rounded-full" style={{ background: st.color }} />
               {st.label}
@@ -156,9 +164,25 @@ export function ReviewSieve({
         <div>
           <p className={cn("max-w-2xl text-pretty text-ink", compact ? "text-base" : "text-lg")}>
             <span className="font-heading font-bold">{n(total)} reviews</span> came in over{" "}
-            {insights.window.weeks} weeks. <span className="font-heading font-bold">{n(analyzed)}</span> had
-            something specific to say, and the agents read every one of them
-            {insights.sampled ? " (in a sample)" : ""}.
+            {insights.window.weeks} weeks.{" "}
+            {insights.analyzed_count != null ? (
+              <>
+                <span className="font-heading font-bold">{n(analyzed)}</span> had something specific to say
+                {insights.sampled ? (
+                  <>
+                    , and the agents read a sample of{" "}
+                    <span className="font-heading font-bold">{n(insights.sample_size)}</span>.
+                  </>
+                ) : (
+                  ", and the agents read every one of them."
+                )}
+              </>
+            ) : (
+              <>
+                The agents read a sample of{" "}
+                <span className="font-heading font-bold">{n(insights.sample_size)}</span>.
+              </>
+            )}
           </p>
           <div
             role="img"

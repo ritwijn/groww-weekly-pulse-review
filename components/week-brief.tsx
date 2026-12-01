@@ -31,7 +31,7 @@ export function WeekBrief({
   const quoteByTheme = new Map(quotes.map((q) => [q.theme_id, q]));
   return (
     <div className="space-y-14">
-      <Headline className="max-w-4xl text-balance font-heading text-[clamp(1.85rem,3.3vw,2.85rem)] font-bold leading-[1.12] tracking-[-0.02em] text-ink">
+      <Headline className="max-w-3xl text-pretty font-heading text-[clamp(1.35rem,2.1vw,1.8rem)] font-bold leading-[1.3] tracking-[-0.01em] text-ink">
         {pulse.draft.key_observation}
       </Headline>
 
