@@ -19,6 +19,7 @@ import { db } from "@/lib/db";
 import { readEvents } from "@/lib/events";
 import { formatDateTimeIst, formatNumber } from "@/lib/format";
 import { getRunOverview } from "@/lib/queries/dashboard";
+import { reviewCounts } from "@/lib/ui/review-counts";
 import { getRunDetail, runGoogleLinks } from "@/lib/queries/runs";
 import { AppendToDocArgs, CreateEmailDraftArgs } from "@/lib/mcp/contracts";
 import { docEntryText } from "@/lib/mcp/doc-text";
@@ -72,7 +73,10 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     const results =
       insights && pulse && explainer && overview ? (
         <section aria-label="Results" className="space-y-4">
-          <h2 className="font-heading text-2xl font-semibold text-ink">Results</h2>
+          <div>
+            <h2 className="font-heading text-2xl font-semibold text-ink">Results</h2>
+            <p className="mt-1 text-sm text-slate-600">{reviewCounts(insights).long}</p>
+          </div>
           <div className="grid gap-6 xl:grid-cols-12">
             <Panel className="p-6 xl:col-span-7">
               <h3 className="mb-4 font-heading text-lg font-semibold text-ink">Weekly Product Pulse · Week of {insights.run_date}</h3>
@@ -129,7 +133,13 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         <MetricCard
           label="Reviews"
           value={reviewSet ? formatNumber(reviewSet.reviewCount) : "—"}
-          hint={reviewSet ? `${formatNumber(reviewSet.sampleSize)} classified${reviewSet.sampled ? " (sample)" : ""}` : undefined}
+          hint={
+            reviewSet
+              ? reviewSet.analyzedCount != null
+                ? `${formatNumber(reviewSet.sampleSize)} analyzed · ${formatNumber(reviewSet.excludedCount ?? 0)} short excluded`
+                : `${formatNumber(reviewSet.sampleSize)} classified${reviewSet.sampled ? " (sample)" : ""}`
+              : undefined
+          }
         />
         <MetricCard label="MCP calls" value={calls.filter((c) => c.method === "tools/call").length} hint="after approval only" tone="indigo" />
         <MetricCard label="Gate status" value={<span className="text-sm">{gateLabel}</span>} tone="amber" />
@@ -194,11 +204,7 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
                   ))}
                 </TableBody>
               </Table>
-              {insights.sampled && (
-                <p className="text-xs text-muted-foreground">
-                  Shares are estimates from a stratified sample of {formatNumber(insights.sample_size)} of {formatNumber(insights.review_count)} reviews.
-                </p>
-              )}
+              <p className="text-xs text-muted-foreground">{reviewCounts(insights).long}</p>
               <section>
                 <h3 className="mb-2 font-heading text-sm font-semibold">Quotes</h3>
                 <ul className="space-y-2 text-sm">

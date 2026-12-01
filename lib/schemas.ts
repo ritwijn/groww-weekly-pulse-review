@@ -83,6 +83,12 @@ export interface Insights {
   run_date: string;
   window: { start: string; end: string; weeks: number };
   review_count: number;
+  /** Reviews with at least `min_words` words (the ones themes and quotes come from). Older runs lack these. */
+  analyzed_count?: number;
+  excluded_count?: number;
+  excluded_avg_rating?: number | null;
+  min_words?: number;
+  /** Reviews classified: all analyzable ones, or a stratified sample of them. */
   sample_size: number;
   sampled: boolean;
   themes: ThemeStats[];

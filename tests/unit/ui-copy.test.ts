@@ -153,3 +153,23 @@ describe("saved destinations", async () => {
     expect(draftDestinations(null)).toEqual([]);
   });
 });
+
+describe("short-review filter", async () => {
+  const { wordCount, isAnalyzable } = await import("@/lib/analysis/run-data");
+  const { reviewCounts } = await import("@/lib/ui/review-counts");
+  it("analyzes reviews with 4+ words and leaves short ones out", () => {
+    expect(wordCount("  good  ")).toBe(1);
+    expect(wordCount("good app 👍")).toBe(3);
+    expect(isAnalyzable("very good app 👍")).toBe(true);
+    expect(isAnalyzable("nice app")).toBe(false);
+    expect(isAnalyzable("")).toBe(false);
+  });
+  it("says how many were analyzed and how many were excluded", () => {
+    const c = reviewCounts({ review_count: 10764, analyzed_count: 1782, excluded_count: 8982, excluded_avg_rating: 4.6, min_words: 4, sample_size: 1782, sampled: false });
+    expect(c.short).toBe("1,782 analyzed · 8,982 short excluded");
+    expect(c.long).toContain("Analyzed 1,782 reviews with 4+ words.");
+    expect(c.long).toContain("8,982 shorter reviews");
+    expect(c.long).toContain("avg 4.6★");
+    expect(reviewCounts({ review_count: 10918, sample_size: 1500, sampled: true }).short).toBe("1,500 sampled");
+  });
+});

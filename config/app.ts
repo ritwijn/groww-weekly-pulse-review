@@ -97,7 +97,15 @@ export const appConfig = {
     minFeeMentions: 5,
     /** Small batches keep each classification request well under free-tier tokens-per-minute limits. */
     classifyBatchSize: 50,
-    /** Free-tier budget: classify at most this many reviews per run (stratified sample beyond it). */
+    /**
+     * Reviews shorter than this ("good", "nice app") carry a rating but no theme, so they are
+     * counted but not themed or quoted. About 68% of Groww reviews are 1–3 words.
+     */
+    minWordsForThemes: 4,
+    /**
+     * Classify at most this many analyzable reviews per run (stratified sample beyond it).
+     * ~$0.03 per batch of 50 on Opus 5.5; all ~3,400 analyzable reviews would roughly double run cost.
+     */
     maxReviewsToClassify: 1500,
     otherBucketMaxShare: 0.15,
     /** Review text is shortened to this many characters in agent tool results (full text is kept for quotes). */

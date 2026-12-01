@@ -1,5 +1,6 @@
 import { CheckCircle2, Eye, Star } from "lucide-react";
 import { Pill, SectionLabel, ShareBar, type PillTone } from "@/components/kit";
+import { reviewCounts } from "@/lib/ui/review-counts";
 import { SOURCE_LABEL } from "@/lib/format";
 import { countWords } from "@/lib/render/markdown";
 import type { Insights, PulseDraft } from "@/lib/schemas";
@@ -28,7 +29,7 @@ export function PulseView({ insights, draft, markdown, quotes }: { insights: Ins
         <div className="flex items-center justify-between">
           <SectionLabel tone="indigo">Top themes</SectionLabel>
           <span className="font-mono text-[11px] text-slate-500">
-            {insights.sampled ? `${insights.sample_size.toLocaleString("en-IN")} sampled` : `${insights.review_count.toLocaleString("en-IN")} reviews`}
+            {reviewCounts(insights).short}
           </span>
         </div>
         <ol className="space-y-2">

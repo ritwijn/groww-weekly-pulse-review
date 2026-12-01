@@ -17,37 +17,64 @@ export function snippet(text: string, chars: number = appConfig.analysis.snippet
 export interface RunReviewSet {
   windowStart: Date;
   windowEnd: Date;
+  /** Every review in the window. */
   reviewCount: number;
+  /** Reviews long enough to analyze (at least `minWords` words). */
+  analyzedCount: number;
+  /** Short reviews left out of themes and quotes, and their average rating. */
+  excludedCount: number;
+  excludedAvgRating: number | null;
+  minWords: number;
+  /** Reviews actually classified: all analyzable ones, or a stratified sample above the cap. */
   sampleSize: number;
   sampled: boolean;
 }
 
+/** Words in a review, counted on whitespace (emoji and punctuation-only tokens count too). */
+export const wordCount = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
+export const isAnalyzable = (text: string, minWords: number = appConfig.analysis.minWordsForThemes) => wordCount(text) >= minWords;
+
+function summarize(all: { text: string; rating: number }[], sampleSize: number, minWords: number) {
+  const short = all.filter((r) => !isAnalyzable(r.text, minWords));
+  const analyzedCount = all.length - short.length;
+  const avg = short.length ? Math.round((short.reduce((t, r) => t + r.rating, 0) / short.length) * 10) / 10 : null;
+  return { reviewCount: all.length, analyzedCount, excludedCount: short.length, excludedAvgRating: avg, minWords, sampleSize, sampled: sampleSize < analyzedCount };
+}
+
 /**
  * Snapshots the analysis window for a run: every review in the window gets a short handle
- * (R1, R2, … newest first); a deterministic stratified sample is flagged for classification.
- * Idempotent: if the run already has its set, it is returned unchanged.
+ * (R1, R2, … newest first). Reviews with at least `minWordsForThemes` words are flagged for
+ * classification (all of them, or a deterministic stratified sample above the cap); shorter
+ * ones stay in the set and the counts but get no theme. Idempotent.
  */
 export async function prepareRunReviews(db: Db, runId: string, now: Date): Promise<RunReviewSet> {
   const start = windowStart(now);
   const existing = await db.select({ n: sql<number>`count(*)::int`, s: sql<number>`count(*) filter (where ${runReviews.inSample})::int` })
     .from(runReviews)
     .where(eq(runReviews.runId, runId));
+  const minWords = appConfig.analysis.minWordsForThemes;
   if ((existing[0]?.n ?? 0) > 0) {
-    return { windowStart: start, windowEnd: now, reviewCount: existing[0].n, sampleSize: existing[0].s, sampled: existing[0].s < existing[0].n };
+    const all = await db
+      .select({ text: reviews.textScrubbed, rating: reviews.rating })
+      .from(runReviews)
+      .innerJoin(reviews, eq(reviews.id, runReviews.reviewId))
+      .where(eq(runReviews.runId, runId));
+    return { windowStart: start, windowEnd: now, ...summarize(all, existing[0].s, minWords) };
   }
 
   const rows = await db
-    .select({ id: reviews.id, reviewedAt: reviews.reviewedAt, rating: reviews.rating })
+    .select({ id: reviews.id, reviewedAt: reviews.reviewedAt, rating: reviews.rating, text: reviews.textScrubbed })
     .from(reviews)
     .where(gte(reviews.reviewedAt, start))
     .orderBy(desc(reviews.reviewedAt), asc(reviews.id));
 
-  const sample = new Set(stratifiedSample(rows, appConfig.analysis.maxReviewsToClassify, runId).map((r) => r.id));
+  const analyzable = rows.filter((r) => isAnalyzable(r.text, minWords));
+  const sample = new Set(stratifiedSample(analyzable, appConfig.analysis.maxReviewsToClassify, runId).map((r) => r.id));
   const values = rows.map((r, i) => ({ runId, reviewId: r.id, ordinal: i + 1, inSample: sample.has(r.id) }));
   for (let i = 0; i < values.length; i += INSERT_BATCH) {
     await db.insert(runReviews).values(values.slice(i, i + INSERT_BATCH)).onConflictDoNothing();
   }
-  return { windowStart: start, windowEnd: now, reviewCount: rows.length, sampleSize: sample.size, sampled: sample.size < rows.length };
+  return { windowStart: start, windowEnd: now, ...summarize(rows, sample.size, minWords) };
 }
 
 export interface RunReview {

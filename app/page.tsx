@@ -18,6 +18,7 @@ import { isAdmin } from "@/lib/auth/session";
 import { getDashboardRuns, getRunOverview } from "@/lib/queries/dashboard";
 import { runOutputs } from "@/lib/queries/runs";
 import { countWords } from "@/lib/render/markdown";
+import { reviewCounts } from "@/lib/ui/review-counts";
 import type { RunStateName } from "@/lib/ui/status";
 
 export default function DashboardPage() {
@@ -305,7 +306,7 @@ function weekSteps(state: RunStateName, latest: Overview, shown: Overview | null
   const detail = [
     ins ? `${formatNumber(ins.review_count)} reviews, both stores` : "Play Store and App Store",
     ins
-      ? `Top 3 of ${ins.themes.filter((t) => t.kind !== "other").length} themes${ins.sampled ? ` · ${formatNumber(ins.sample_size)} sampled` : ""}`
+      ? `Top 3 of ${ins.themes.filter((t) => t.kind !== "other").length} themes · ${reviewCounts(ins).short}`
       : "Up to 5 themes, top 3 ranked",
     shown?.pulse && shown.explainer
       ? `${countWords(shown.pulse.markdown)}-word pulse · ${shown.explainer.explainer.bullets.length}-point fee note`

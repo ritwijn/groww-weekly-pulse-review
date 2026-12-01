@@ -98,7 +98,7 @@ export async function getRunDetail(runId: string) {
       .innerJoin(proposals, eq(approvals.proposalId, proposals.id))
       .where(eq(proposals.runId, runId))
       .orderBy(asc(approvals.decidedAt)),
-    loadArtifact<{ reviewCount: number; sampleSize: number; sampled: boolean }>(d, runId, "review_set"),
+    loadArtifact<{ reviewCount: number; sampleSize: number; sampled: boolean; analyzedCount?: number; excludedCount?: number }>(d, runId, "review_set"),
   ]);
   return { run, insights, pulse, explainer, qa, collection, usage, calls, proposals: props, approvals: approvalRows, reviewSet };
 }

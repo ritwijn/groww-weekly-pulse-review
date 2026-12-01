@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { z } from "zod";
 import { Panel, PageTitle, Pill, ShareBar, type PillTone } from "@/components/kit";
+import { reviewCounts } from "@/lib/ui/review-counts";
 import { appConfig } from "@/config/app";
 import { loadArtifact } from "@/lib/analysis/run-data";
 import { db } from "@/lib/db";
@@ -243,7 +244,7 @@ async function Explorer({ searchParams }: { searchParams: Promise<SearchParams> 
             {insights ? (
               <>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  From the latest run · {insights.sampled ? `sample of ${formatNumber(insights.sample_size)}` : `${formatNumber(insights.review_count)} reviews`}
+                  From the latest run · {reviewCounts(insights).short}
                 </p>
                 <div className="mt-4 flex h-2.5 overflow-hidden rounded-full">
                   {insights.themes.map((t, i) => (

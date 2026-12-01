@@ -196,7 +196,8 @@ export const themeAnalyst = defineAgent({
 Serverless bundles can't carry an embedding model, so themes are built in two passes:
 1. **Define:** the Analyst samples ~150–200 reviews (stratified by rating and week), searches for patterns, and drafts ≤ 5 themes with inclusion rules.
 2. **Classify:** `classify_reviews` sends batches to the classification model (Claude Opus 5.5, low effort) with the theme definitions and gets back `{review_id, theme_id}` pairs as strict JSON-schema output. Code aggregates count, share, average rating, negative share and recency. If "Other" is over 15% or two themes overlap heavily, the Analyst revises the definitions and reclassifies (at most once).
-3. **Volume cap:** to keep cost predictable, at most `maxReviewsToClassify` (default 1,500) reviews are classified per run. If the window holds more, a stratified sample (by week and rating) is classified and the UI labels the shares as **estimates from a sample of N**. Counts are still computed in code.
+3. **Short-review filter:** reviews under `minWordsForThemes` (4) words are kept in the run's review set and in the totals, but are not classified or quoted; about 68% of Groww reviews are 1–3 words of praise. The run records `reviewCount`, `analyzedCount`, `excludedCount` and the excluded reviews' average rating, and the UI shows "N analyzed · M short excluded".
+4. **Volume cap:** to keep cost predictable, at most `maxReviewsToClassify` (default 1,500) reviews are classified per run. If the window holds more, a stratified sample (by week and rating) is classified and the UI labels the shares as **estimates from a sample of N**. Counts are still computed in code.
 
 Ranking (code): `score = share × (1 + neg_share) × recency_weight`, top 3 `[RI-2]`.
 

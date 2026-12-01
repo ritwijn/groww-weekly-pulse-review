@@ -166,6 +166,7 @@ The workflow simulates a real Product + Support loop:
 | RI-4 | Detect **1 recurring fee or charge confusion**: mentioned in at least N reviews (default 5) and about a specific, named fee. |
 | RI-5 | Fee issue output: `fee_name`, `confusion_summary` (what users believe vs. what actually happens), `mention_count`, 2–3 evidence review IDs. |
 | RI-6 | All counts and percentages are **computed in code**, never by the LLM. |
+| RI-7 | **Short reviews are counted but not analyzed.** Reviews under 4 words ("good", "nice app"; about 68% of Groww reviews) keep counting toward totals and ratings but are left out of theme clustering, theme shares and quote selection. Every run shows how many reviews were **analyzed** and how many short ones were **excluded** (with their average rating). Up to 1,500 analyzable reviews are classified per run (stratified sample above that). |
 
 ### 7.4 Weekly Product Pulse (internal)
 | ID | Requirement |
