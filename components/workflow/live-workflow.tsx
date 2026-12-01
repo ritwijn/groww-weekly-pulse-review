@@ -40,6 +40,7 @@ import {
   nodeStates,
   type NodeStatus,
   replayDelays,
+  type CollectorSummary,
 } from "./graph-model";
 import { AgentGraph, AgentGraphList, type AgentGraphNode, type GraphStatus } from "./agent-graph";
 
@@ -63,12 +64,15 @@ export function LiveWorkflow({
   initialActive,
   approveHref,
   autoplay,
+  collector,
 }: {
   runId: string;
   initialEvents: LiveEvent[];
   initialActive: boolean;
   approveHref?: string;
   autoplay?: boolean;
+  /** Window and collection numbers for the Collector card (absent while a run is still collecting). */
+  collector?: CollectorSummary;
 }) {
   const [events, setEvents] = useState<LiveEvent[]>(initialEvents);
   const [active, setActive] = useState(initialActive);
@@ -250,6 +254,7 @@ export function LiveWorkflow({
         approveHref={approveHref}
         onOpen={setOpenNode}
         decisions={decisionsFrom(visible)}
+        collector={collector}
         animate={animateGraph}
       />
       {!autoplay && <Timeline events={visible} />}
@@ -259,6 +264,7 @@ export function LiveWorkflow({
           events={eventsFor(openNode, visible)}
           state={states[openNode]}
           model={models[openNode]}
+          collector={openNode === "collector" && states.collector?.status === "done" ? collector : undefined}
           onClose={() => setOpenNode(null)}
         />
       )}
@@ -412,6 +418,7 @@ function Topology({
   onOpen,
   decisions,
   animate,
+  collector,
 }: {
   states: Record<string, NodeState>;
   approveHref?: string;
@@ -419,6 +426,7 @@ function Topology({
   /** Which actions were approved or rejected so far, from the event log. */
   decisions: { approved: string[]; rejected: string[] };
   animate: boolean;
+  collector?: CollectorSummary;
 }) {
   const statusOf = (id: string): GraphStatus => {
     if (id === "rejected") return decisions.rejected.length ? "stopped" : "idle";
@@ -429,6 +437,8 @@ function Topology({
       return decisions.rejected.length
         ? `${decisions.rejected.map((a) => (a === "doc" ? "doc entry" : "email draft")).join(" and ")}: nothing saved`
         : undefined;
+    if (id === "collector" && collector && states.collector?.status === "done")
+      return `${collector.windowTotal.toLocaleString("en-IN")} reviews, 12 weeks`;
     if (id === "mcp-executor" && decisions.approved.length)
       return decisions.approved.map((a) => (a === "doc" ? "Google Doc" : "Gmail draft")).join(" and ");
     const s = states[id];
@@ -540,12 +550,14 @@ function NodeDrawer({
   events,
   state,
   model,
+  collector,
   onClose,
 }: {
   nodeId: string;
   events: LiveEvent[];
   state?: NodeState;
   model?: string;
+  collector?: CollectorSummary;
   onClose: () => void;
 }) {
   const node = NODES.find((n) => n.id === nodeId)!;
@@ -596,37 +608,87 @@ function NodeDrawer({
             <X className="size-5" />
           </button>
         </header>
-        <ol className="flex-1 space-y-3 overflow-y-auto p-5">
-          {events.length === 0 && (
-            <li className="text-sm text-slate-500">Nothing recorded for this step yet.</li>
-          )}
-          {events.map((e) => (
-            <li
-              key={e.seq}
-              className="rounded-md bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1"
-            >
-              <p className="mb-1 flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-semibold text-agent-deep">{typeLabel[e.type] ?? e.type}</span>
-                <span className="font-mono text-slate-400">
-                  {new Date(e.createdAt).toLocaleTimeString("en-IN", {
-                    hour12: false,
-                    timeZone: "Asia/Kolkata",
-                  })}
-                </span>
-              </p>
-              {e.type === "agent.thinking" ? (
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                  {String(e.payload.text ?? "")}
+        {collector ? (
+          <CollectorDetails c={collector} />
+        ) : (
+          <ol className="flex-1 space-y-3 overflow-y-auto p-5">
+            {events.length === 0 && (
+              <li className="text-sm text-slate-500">Nothing recorded for this step yet.</li>
+            )}
+            {events.map((e) => (
+              <li
+                key={e.seq}
+                className="rounded-md bg-slate-50 p-3 ring-1 ring-line animate-in fade-in slide-in-from-bottom-1"
+              >
+                <p className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-agent-deep">{typeLabel[e.type] ?? e.type}</span>
+                  <span className="font-mono text-slate-400">
+                    {new Date(e.createdAt).toLocaleTimeString("en-IN", {
+                      hour12: false,
+                      timeZone: "Asia/Kolkata",
+                    })}
+                  </span>
                 </p>
-              ) : (
-                <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 text-xs leading-relaxed text-slate-300">
-                  {JSON.stringify(e.payload, null, 2)}
-                </pre>
-              )}
-            </li>
-          ))}
-        </ol>
+                {e.type === "agent.thinking" ? (
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                    {String(e.payload.text ?? "")}
+                  </p>
+                ) : (
+                  <pre className="max-h-64 overflow-auto rounded-lg bg-ink p-2.5 text-xs leading-relaxed text-slate-300">
+                    {JSON.stringify(e.payload, null, 2)}
+                  </pre>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
       </aside>
+    </div>
+  );
+}
+
+/** The Collector in plain words: what the run worked on, then what that day's fetch added. */
+function CollectorDetails({ c }: { c: CollectorSummary }) {
+  const n = (x: number) => x.toLocaleString("en-IN");
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    });
+  return (
+    <div className="flex-1 space-y-6 overflow-y-auto p-5 text-sm leading-relaxed text-slate-700">
+      <div>
+        <p className="text-[11px] font-semibold text-slate-500">Reviews this run worked on</p>
+        <p className="mt-1 font-figure text-5xl leading-none text-ink">{n(c.windowTotal)}</p>
+        <p className="mt-2">
+          Every Play Store and App Store review from the last 12 weeks ({day(c.windowStart)} to{" "}
+          {day(c.windowEnd)}).
+        </p>
+      </div>
+      {c.analyzed != null && (
+        <div className="border-t border-line pt-5">
+          <p>
+            <span className="font-semibold text-ink">{n(c.analyzed)}</span> had something specific to say and
+            went on to the agents.{" "}
+            {c.tooShort != null && (
+              <>
+                {n(c.tooShort)} were too short{c.generic ? ` and ${n(c.generic)} were generic praise` : ""},
+                so they were left out of themes and quotes but still count toward totals and ratings.
+              </>
+            )}
+          </p>
+        </div>
+      )}
+      <div className="border-t border-line pt-5">
+        <p>
+          Before the run, the Collector checked both stores for anything newer than the reviews already
+          stored. It fetched {n(c.fetched)}, dropped {n(c.droppedInCleaning)} with no text or not in English,
+          and added <span className="font-semibold text-ink">{n(c.newCount)}</span> that weren&rsquo;t stored
+          yet. The rest of the window was collected on earlier days.
+        </p>
+      </div>
     </div>
   );
 }

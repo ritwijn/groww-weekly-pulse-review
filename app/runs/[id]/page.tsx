@@ -16,6 +16,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LiveWorkflow, Timeline } from "@/components/workflow/live-workflow";
+import type { CollectorSummary } from "@/components/workflow/graph-model";
 import type { LiveEvent } from "@/components/workflow/graph-model";
 import { db } from "@/lib/db";
 import { readEvents } from "@/lib/events";
@@ -42,21 +43,50 @@ export default function RunPage({ params, searchParams }: PageProps<"/runs/[id]"
   );
 }
 
-async function RunDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+async function RunDetail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
   const play = (await searchParams).play;
   const autoplay = typeof play === "string" && play.length > 0;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const detail = await getRunDetail(id);
   if (!detail) notFound();
-  const { run, insights, pulse, explainer, qa, usage, calls, proposals, approvals, reviewSet, collection } = detail;
-  const events = (await readEvents(db(), id, 0)).map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })) as LiveEvent[];
+  const { run, insights, pulse, explainer, qa, usage, calls, proposals, approvals, reviewSet, collection } =
+    detail;
+  const events = (await readEvents(db(), id, 0)).map((e) => ({
+    ...e,
+    createdAt: e.createdAt.toISOString(),
+  })) as LiveEvent[];
   const totalTokens = usage.reduce((t, u) => t + u.inputTokens + u.outputTokens, 0);
   const totalCost = usage.reduce((t, u) => t + Number(u.costUsd ?? 0), 0);
 
   const overview = await getRunOverview(id);
+  const collector: CollectorSummary | undefined =
+    run.reviewCount && run.windowStart && run.windowEnd
+      ? {
+          windowTotal: run.reviewCount,
+          windowStart: String(run.windowStart),
+          windowEnd: String(run.windowEnd),
+          newCount: collection?.totalInserted ?? 0,
+          fetched: collection ? Object.values(collection.perSource).reduce((t, r) => t + r.fetched, 0) : 0,
+          droppedInCleaning: collection
+            ? Object.values(collection.dropped).reduce((t, n) => t + (n ?? 0), 0)
+            : 0,
+          analyzed: insights?.analyzed_count ?? reviewSet?.analyzedCount,
+          tooShort: insights?.excluded_short_count ?? undefined,
+          generic: insights?.excluded_generic_count ?? undefined,
+        }
+      : undefined;
   // Admins can send a run that stopped at QA to approval when its drafts pass every automatic check.
-  const rescue = run.state === "NEEDS_ATTENTION" && (await isAdmin()) ? ((await rescueBlocker(db(), id)) ?? "allowed") : null;
+  const rescue =
+    run.state === "NEEDS_ATTENTION" && (await isAdmin())
+      ? ((await rescueBlocker(db(), id)) ?? "allowed")
+      : null;
   const engines = [...new Set(usage.map((u) => u.model.split("/").pop()))].join(", ") || "—";
   const gateLabel =
     run.state === "AWAITING_APPROVAL"
@@ -66,22 +96,43 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         : "not reached";
 
   if (autoplay) {
-    const workflow = <LiveWorkflow key={play} runId={id} initialEvents={events} initialActive={false} autoplay />;
+    const workflow = (
+      <LiveWorkflow
+        key={play}
+        runId={id}
+        initialEvents={events}
+        initialActive={false}
+        autoplay
+        collector={collector}
+      />
+    );
     const docArgs = AppendToDocArgs.safeParse(proposals.doc?.payload);
     const emailArgs = CreateEmailDraftArgs.safeParse(proposals.email?.payload);
     const links = await runGoogleLinks(id);
     const approval = docArgs.success ? (
       <ApprovalDemo
         docText={docEntryText(docArgs.data).trim()}
-        email={emailArgs.success ? { to: emailArgs.data.to, subject: emailArgs.data.subject, body: emailArgs.data.body_markdown } : null}
+        email={
+          emailArgs.success
+            ? { to: emailArgs.data.to, subject: emailArgs.data.subject, body: emailArgs.data.body_markdown }
+            : null
+        }
         docUrl={links.docUrl}
       />
     ) : undefined;
     const results =
       insights && pulse && explainer && overview ? (
         <section aria-label="Results" className="space-y-10 border-t border-line pt-10">
-          <h2 className="font-heading text-2xl font-bold tracking-tight text-ink">This week&rsquo;s results</h2>
-          <WeekBrief insights={insights} pulse={pulse} explainer={explainer} quotes={overview.quotes} headingLevel="h2" />
+          <h2 className="font-heading text-2xl font-bold tracking-tight text-ink">
+            This week&rsquo;s results
+          </h2>
+          <WeekBrief
+            insights={insights}
+            pulse={pulse}
+            explainer={explainer}
+            quotes={overview.quotes}
+            headingLevel="h2"
+          />
           <p className="text-sm">
             <Link href={`/runs/${id}`} className="font-medium text-agent-deep underline underline-offset-4">
               See the full trace
@@ -93,8 +144,16 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
       );
     return (
       <>
-        <h1 className="mb-6 pt-4 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">Running the agents</h1>
-        <PlaybackStage key={play} workflow={workflow} approval={approval} results={results} timeline={<Timeline events={events} defaultOpen={false} />} />
+        <h1 className="mb-6 pt-4 font-heading text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+          Running the agents
+        </h1>
+        <PlaybackStage
+          key={play}
+          workflow={workflow}
+          approval={approval}
+          results={results}
+          timeline={<Timeline events={events} defaultOpen={false} />}
+        />
       </>
     );
   }
@@ -103,7 +162,9 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
     <>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">Run of {formatDateTimeIst(run.startedAt)}</h1>
+          <h1 className="font-heading text-[26px] font-bold tracking-tight text-ink sm:text-[32px]">
+            Run of {formatDateTimeIst(run.startedAt)}
+          </h1>
           <div className="mt-2">
             <RunStatus
               state={run.state as RunStateName}
@@ -116,17 +177,37 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
           </div>
         </div>
         {(run.state === "AWAITING_APPROVAL" || proposals.doc || proposals.email) && (
-          <Link href={`/runs/${id}/approve`} className={buttonVariants({ className: "bg-gate text-amber-950 hover:bg-amber-400" })}>
+          <Link
+            href={`/runs/${id}/approve`}
+            className={buttonVariants({ className: "bg-gate text-amber-950 hover:bg-amber-400" })}
+          >
             {run.state === "AWAITING_APPROVAL" ? "Jump to approval gate" : "Approval page"}
           </Link>
         )}
         {rescue === "allowed" && <SendToApprovalButton runId={id} />}
       </div>
-      {typeof rescue === "string" && rescue !== "allowed" && <p className="-mt-3 mb-6 max-w-2xl text-sm text-slate-600">{rescue}</p>}
+      {typeof rescue === "string" && rescue !== "allowed" && (
+        <p className="-mt-3 mb-6 max-w-2xl text-sm text-slate-600">{rescue}</p>
+      )}
       <div className="mb-8 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <MetricCard label="Trigger" value={run.trigger === "cron" ? "Weekly cron" : run.trigger === "local" ? "Local test" : "Analyze reviews"} hint={formatDateTimeIst(run.startedAt)} />
+        <MetricCard
+          label="Trigger"
+          value={
+            run.trigger === "cron"
+              ? "Weekly cron"
+              : run.trigger === "local"
+                ? "Local test"
+                : "Analyze reviews"
+          }
+          hint={formatDateTimeIst(run.startedAt)}
+        />
         <MetricCard label="Inference engine" value={<span className="text-sm">{engines}</span>} />
-        <MetricCard label="Inference spend" value={`$${totalCost.toFixed(2)}`} hint={`${formatNumber(totalTokens)} tokens`} tone="emerald" />
+        <MetricCard
+          label="Inference spend"
+          value={`$${totalCost.toFixed(2)}`}
+          hint={`${formatNumber(totalTokens)} tokens`}
+          tone="emerald"
+        />
         <MetricCard
           label="Reviews"
           value={reviewSet ? formatNumber(reviewSet.reviewCount) : "—"}
@@ -138,7 +219,12 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
               : undefined
           }
         />
-        <MetricCard label="MCP calls" value={calls.filter((c) => c.method === "tools/call").length} hint="after approval only" tone="indigo" />
+        <MetricCard
+          label="MCP calls"
+          value={calls.filter((c) => c.method === "tools/call").length}
+          hint="after approval only"
+          tone="indigo"
+        />
         <MetricCard label="Gate status" value={<span className="text-sm">{gateLabel}</span>} tone="amber" />
       </div>
 
@@ -153,7 +239,13 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         </TabsList>
 
         <TabsContent value="workflow">
-          <LiveWorkflow runId={id} initialEvents={events} initialActive={ACTIVE.has(run.state)} approveHref={`/runs/${id}/approve`} />
+          <LiveWorkflow
+            runId={id}
+            initialEvents={events}
+            initialActive={ACTIVE.has(run.state)}
+            approveHref={`/runs/${id}/approve`}
+            collector={collector}
+          />
         </TabsContent>
 
         <TabsContent value="insights" className="space-y-6">
@@ -190,7 +282,10 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
                         )}
                         <p className="text-xs text-muted-foreground">{t.description}</p>
                         <div className="mt-1.5 max-w-xs">
-                          <ShareBar pct={t.sharePct} tone={t.kind === "praise" ? "emerald" : t.id === "T0" ? "slate" : "indigo"} />
+                          <ShareBar
+                            pct={t.sharePct}
+                            tone={t.kind === "praise" ? "emerald" : t.id === "T0" ? "slate" : "indigo"}
+                          />
                         </div>
                       </TableCell>
                       <TableCell className="text-right">{formatNumber(t.count)}</TableCell>
@@ -216,11 +311,16 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
               <section>
                 <h3 className="mb-2 font-heading text-sm font-semibold">Fee issue</h3>
                 <p className="text-sm">
-                  <span className="font-medium">{insights.fee_issue.fee_name}</span> · mentioned in {formatNumber(insights.fee_issue.mention_count)} reviews
+                  <span className="font-medium">{insights.fee_issue.fee_name}</span> · mentioned in{" "}
+                  {formatNumber(insights.fee_issue.mention_count)} reviews
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">{insights.fee_issue.confusion_summary}</p>
               </section>
-              <a className="text-sm underline underline-offset-4" href={`/api/reviews/export?set=run&runId=${id}`} download>
+              <a
+                className="text-sm underline underline-offset-4"
+                href={`/api/reviews/export?set=run&runId=${id}`}
+                download
+              >
                 Download the reviews this run analyzed (CSV, with themes)
               </a>
             </>
@@ -230,7 +330,12 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
         <TabsContent value="pulse">
           {pulse && insights && overview ? (
             <Panel className="p-6">
-              <PulseView insights={insights} draft={pulse.draft} markdown={pulse.markdown} quotes={overview.quotes} />
+              <PulseView
+                insights={insights}
+                draft={pulse.draft}
+                markdown={pulse.markdown}
+                quotes={overview.quotes}
+              />
             </Panel>
           ) : (
             <p className="text-sm text-muted-foreground">Not written yet.</p>
@@ -249,7 +354,9 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
                 <ExplainerView explainer={explainer.explainer} />
               </Panel>
               {explainer.fetched?.length ? (
-                <p className="mt-4 text-xs text-muted-foreground">Pages fetched this run: {explainer.fetched.map((f) => f.url).join(", ")}</p>
+                <p className="mt-4 text-xs text-muted-foreground">
+                  Pages fetched this run: {explainer.fetched.map((f) => f.url).join(", ")}
+                </p>
               ) : null}
             </>
           ) : (
@@ -259,7 +366,9 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
 
         <TabsContent value="mcp">
           {calls.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No MCP calls yet. They happen only after an admin approves an action.</p>
+            <p className="text-sm text-muted-foreground">
+              No MCP calls yet. They happen only after an admin approves an action.
+            </p>
           ) : (
             <ol className="space-y-3">
               {calls.map((c) => (
@@ -273,7 +382,9 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
                     </span>
                   </div>
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-xs text-muted-foreground">Request and response</summary>
+                    <summary className="cursor-pointer text-xs text-muted-foreground">
+                      Request and response
+                    </summary>
                     <pre className="mt-2 max-h-80 overflow-auto rounded-md bg-muted p-2 text-xs">
                       {JSON.stringify({ request: c.request, response: c.response }, null, 2)}
                     </pre>
@@ -293,8 +404,8 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
               <ul className="space-y-1 text-sm">
                 {approvals.map((a, i) => (
                   <li key={i}>
-                    {a.action === "doc" ? "Doc entry" : "Email draft"}, version {a.version}: <span className="font-medium">{a.decision}</span> on{" "}
-                    {formatDateTimeIst(a.decidedAt)}
+                    {a.action === "doc" ? "Doc entry" : "Email draft"}, version {a.version}:{" "}
+                    <span className="font-medium">{a.decision}</span> on {formatDateTimeIst(a.decidedAt)}
                   </li>
                 ))}
               </ul>
@@ -318,7 +429,9 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
                     <TableCell>{u.agentId}</TableCell>
                     <TableCell className="font-mono text-xs">{u.model}</TableCell>
                     <TableCell className="text-right">{u.calls}</TableCell>
-                    <TableCell className="text-right">{formatNumber(u.inputTokens + u.outputTokens)}</TableCell>
+                    <TableCell className="text-right">
+                      {formatNumber(u.inputTokens + u.outputTokens)}
+                    </TableCell>
                     <TableCell className="text-right">${Number(u.costUsd ?? 0).toFixed(2)}</TableCell>
                   </TableRow>
                 ))}
@@ -329,13 +442,16 @@ async function RunDetail({ params, searchParams }: { params: Promise<{ id: strin
             <section className="text-sm">
               <h3 className="mb-2 font-heading text-sm font-semibold">Collection</h3>
               <p>
-                Play Store: {collection.perSource.play_store.inserted} new · App Store: {collection.perSource.app_store.inserted} new
+                Play Store: {collection.perSource.play_store.inserted} new · App Store:{" "}
+                {collection.perSource.app_store.inserted} new
               </p>
-              {Object.values(collection.perSource).flatMap((s) => s.warnings).map((w) => (
-                <p key={w} className="text-xs text-amber-700 dark:text-amber-300">
-                  {w}
-                </p>
-              ))}
+              {Object.values(collection.perSource)
+                .flatMap((s) => s.warnings)
+                .map((w) => (
+                  <p key={w} className="text-xs text-amber-700 dark:text-amber-300">
+                    {w}
+                  </p>
+                ))}
             </section>
           )}
         </TabsContent>
