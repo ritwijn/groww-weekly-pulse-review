@@ -120,6 +120,7 @@ async function RunDetail({
         }
         docUrl={links.docUrl}
         playKey={`${id}:${play}`}
+        runId={id}
       />
     ) : undefined;
     const results =

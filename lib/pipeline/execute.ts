@@ -1,8 +1,20 @@
+import { and, desc, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db/client";
+import { docEntries } from "@/lib/db/schema";
 import type { EmitFn } from "@/lib/events";
 import { callMcpTool } from "@/lib/mcp/client";
-import { payloadSha256 } from "@/lib/mcp/contracts";
-import { getProposal, markProposal, TOOL_FOR_ACTION } from "@/lib/proposals";
+import { AppendToDocArgs, payloadSha256 } from "@/lib/mcp/contracts";
+import { getProposal, latestProposals, markProposal, TOOL_FOR_ACTION } from "@/lib/proposals";
+
+/** The doc entry already written for a run, if any (so the same run is never appended twice). */
+async function docEntryForRun(db: Db, runId: string) {
+  const [row] = await db
+    .select({ id: docEntries.id, externalUrl: docEntries.externalUrl })
+    .from(docEntries)
+    .where(eq(docEntries.runId, runId))
+    .limit(1);
+  return row ?? null;
+}
 
 export interface ExecuteResult {
   ok: boolean;
@@ -24,8 +36,10 @@ export async function executeApprovedProposal(opts: {
   token: string;
 }): Promise<ExecuteResult> {
   const proposal = await getProposal(opts.db, opts.proposalId);
-  if (!proposal || proposal.runId !== opts.runId) return { ok: false, error: "Proposal not found for this run" };
-  if (proposal.status !== "approved") return { ok: false, error: `Proposal is ${proposal.status}, not approved` };
+  if (!proposal || proposal.runId !== opts.runId)
+    return { ok: false, error: "Proposal not found for this run" };
+  if (proposal.status !== "approved")
+    return { ok: false, error: `Proposal is ${proposal.status}, not approved` };
   const current = payloadSha256(proposal.payload);
   if (current !== opts.approvedSha256 || current !== proposal.payloadSha256) {
     await markProposal(opts.db, proposal.id, "failed");
@@ -33,6 +47,17 @@ export async function executeApprovedProposal(opts: {
   }
 
   const tool = TOOL_FOR_ACTION[proposal.action];
+  // A visitor's Approve may already have added this run's entry to the doc: don't add it twice.
+  if (proposal.action === "doc" && (await docEntryForRun(opts.db, opts.runId))) {
+    await markProposal(opts.db, proposal.id, "executed");
+    await opts.emit("mcp-executor", "mcp.call", {
+      tool,
+      action: "doc",
+      ok: true,
+      result: { already_in_doc: true },
+    });
+    return { ok: true, result: { already_in_doc: true } };
+  }
   const args = {
     ...(proposal.payload as Record<string, unknown>),
     ...(proposal.action === "doc" && proposal.allowDuplicate ? { allow_duplicate: true } : {}),
@@ -56,3 +81,54 @@ export async function executeApprovedProposal(opts: {
   return result;
 }
 
+export type VisitorAppendResult =
+  | { status: "added"; url: string | null }
+  | { status: "already"; url: string | null }
+  | { status: "unavailable" }
+  | { status: "failed"; error: string };
+
+/**
+ * A visitor approved a run: add its pulse to the Pulse Log (and the Google Doc) through MCP, but only
+ * when it is new. Nothing happens if this run's entry is already there, or if the latest entry has the
+ * same pulse. Only the doc entry is written; the email stays a preview for visitors.
+ */
+export async function appendVisitorPulse(opts: {
+  db: Db;
+  runId: string;
+  baseUrl: string;
+  token: string;
+}): Promise<VisitorAppendResult> {
+  const proposal = (await latestProposals(opts.db, opts.runId)).doc;
+  const parsed = AppendToDocArgs.safeParse(proposal?.payload);
+  if (!proposal || !parsed.success) return { status: "unavailable" };
+
+  const forRun = await docEntryForRun(opts.db, opts.runId);
+  if (forRun) return { status: "already", url: forRun.externalUrl };
+  const [latest] = await opts.db
+    .select({ entry: docEntries.entry, externalUrl: docEntries.externalUrl })
+    .from(docEntries)
+    .orderBy(desc(docEntries.createdAt))
+    .limit(1);
+  const latestPulse = (latest?.entry as { weekly_pulse?: string } | undefined)?.weekly_pulse;
+  if (latestPulse && latestPulse.trim() === parsed.data.weekly_pulse.trim())
+    return { status: "already", url: latest.externalUrl };
+
+  // A second entry for the same week is allowed here because its pulse differs from the last one.
+  const [sameWeek] = await opts.db
+    .select({ id: docEntries.id })
+    .from(docEntries)
+    .where(and(eq(docEntries.weekOf, parsed.data.date), eq(docEntries.allowDuplicate, false)))
+    .limit(1);
+  const result = await callMcpTool({
+    db: opts.db,
+    baseUrl: opts.baseUrl,
+    token: opts.token,
+    runId: opts.runId,
+    proposalId: proposal.id,
+    tool: "append_to_doc",
+    args: { ...parsed.data, run_id: opts.runId, ...(sameWeek ? { allow_duplicate: true } : {}) },
+  });
+  if (!result.ok) return { status: "failed", error: result.error ?? "The doc could not be updated" };
+  const r = (result.result ?? {}) as { google_doc_url?: string };
+  return { status: "added", url: r.google_doc_url ?? null };
+}

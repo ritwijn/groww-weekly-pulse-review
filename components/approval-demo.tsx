@@ -3,7 +3,7 @@
 import { Ban, Check, FileText, Gavel, Loader2, Mail } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { APPROVAL_CONTINUE_EVENT, APPROVAL_REJECT_EVENT, recallPlay } from "./playback-events";
+import { APPROVAL_CONTINUE_EVENT, APPROVAL_REJECT_EVENT, recallPlay, rememberPlay } from "./playback-events";
 
 type Stage = "pending" | "writing" | "saved" | "rejected";
 
@@ -11,29 +11,38 @@ const LINE_MS = 35;
 
 /**
  * The approval step inside a run playback: shows exactly what the run appends to the Google Doc
- * and saves as a Gmail draft. Approving here only continues the playback; nothing is written.
+ * and saves as a Gmail draft. Approving adds the run's pulse to the real Google Doc when it isn't
+ * there yet (the server skips it otherwise); the email stays a preview.
  */
 export function ApprovalDemo({
   docText,
   email,
   docUrl,
   playKey,
+  runId,
 }: {
   docText: string;
   email: { to: string[]; subject: string; body: string } | null;
   docUrl?: string | null;
   /** The visitor run this belongs to; if it was already approved in this tab, show it as saved. */
   playKey?: string;
+  /** The run being approved, for adding its pulse to the Google Doc. */
+  runId?: string;
 }) {
   const [stage, setStage] = useState<Stage>("pending");
+  // What happened in the real Google Doc after Approve.
+  const [doc, setDoc] = useState<DocOutcome | null>(null);
   const [shown, setShown] = useState(0);
   const lines = docText.replaceAll("**", "").split("\n");
 
   // Read after mount (sessionStorage is browser-only), in a callback so it doesn't block the first render.
   useEffect(() => {
     const t = setTimeout(() => {
-      if (recallPlay(playKey, "approved") === "1") setStage("saved");
-      else if (recallPlay(playKey, "rejected") === "1") setStage("rejected");
+      if (recallPlay(playKey, "approved") === "1") {
+        setStage("saved");
+        const saved = recallPlay(playKey, "doc");
+        if (saved) setDoc(JSON.parse(saved) as DocOutcome);
+      } else if (recallPlay(playKey, "rejected") === "1") setStage("rejected");
     }, 0);
     return () => clearTimeout(t);
   }, [playKey]);
@@ -58,6 +67,25 @@ export function ApprovalDemo({
 
   const visibleLines = stage === "writing" ? lines.slice(0, shown) : lines;
   const approvedNow = stage === "writing" || stage === "saved";
+  const openUrl = docLink(doc) ?? docUrl ?? null;
+  const approve = async () => {
+    setStage("writing");
+    if (!runId) return;
+    setDoc({ status: "busy" });
+    let outcome: DocOutcome;
+    try {
+      const res = await fetch(`/api/runs/${runId}/visitor-approve`, { method: "POST" });
+      const data = (await res.json()) as { status?: string; url?: string | null; error?: string };
+      outcome =
+        data.status === "added" || data.status === "already"
+          ? { status: data.status, url: data.url ?? null }
+          : { status: "failed", message: data.error ?? "The Google Doc couldn't be updated." };
+    } catch {
+      outcome = { status: "failed", message: "The Google Doc couldn't be reached." };
+    }
+    setDoc(outcome);
+    rememberPlay(playKey, "doc", JSON.stringify(outcome));
+  };
   const reject = () => {
     setStage("rejected");
     window.dispatchEvent(new Event(APPROVAL_REJECT_EVENT));
@@ -87,7 +115,7 @@ export function ApprovalDemo({
                   ? "Writing…"
                   : stage === "rejected"
                     ? "Rejected. Nothing was added to the Google Doc and no draft was saved."
-                    : "Saved."}
+                    : docMessage(doc)}
             </p>
           </div>
         </div>
@@ -102,7 +130,7 @@ export function ApprovalDemo({
             </button>
             <button
               type="button"
-              onClick={() => setStage("writing")}
+              onClick={approve}
               className="inline-flex items-center gap-2 rounded bg-ink px-5 py-2.5 text-sm font-semibold text-white  transition hover:bg-[#24315a]"
             >
               <Check className="size-4" aria-hidden /> Approve
@@ -135,7 +163,17 @@ export function ApprovalDemo({
               Groww Pulse Log
               <span className="text-xs font-normal text-slate-500">Google Docs</span>
             </p>
-            <StatusChip stage={stage} pending="Will append" done="Appended" />
+            <StatusChip
+              stage={stage}
+              pending="Will append"
+              done={
+                doc?.status === "already"
+                  ? "Already in the doc"
+                  : doc?.status === "failed"
+                    ? "Not added"
+                    : "Appended"
+              }
+            />
           </div>
           <div className="max-h-[420px] overflow-y-auto bg-slate-100 p-4">
             <div className="mx-auto min-h-64 max-w-xl bg-white px-8 py-6 font-[Arial,sans-serif] text-[13px] leading-relaxed text-slate-800 shadow-sm">
@@ -169,9 +207,9 @@ export function ApprovalDemo({
               </div>
             </div>
           </div>
-          {stage === "saved" && docUrl && (
+          {stage === "saved" && openUrl && (
             <a
-              href={docUrl}
+              href={openUrl}
               target="_blank"
               rel="noreferrer"
               className="block border-t border-line px-4 py-2.5 text-sm font-semibold text-agent-deep hover:bg-slate-50"
@@ -218,6 +256,21 @@ export function ApprovalDemo({
       </div>
     </section>
   );
+}
+
+type DocOutcome =
+  | { status: "busy" }
+  | { status: "added" | "already"; url: string | null }
+  | { status: "failed"; message: string };
+
+const docLink = (d: DocOutcome | null) => (d && "url" in d ? d.url : null) ?? null;
+
+function docMessage(d: DocOutcome | null): string {
+  if (!d) return "Saved.";
+  if (d.status === "busy") return "Adding this week’s entry to the Google Doc…";
+  if (d.status === "added") return "Added this week’s entry to the Google Doc.";
+  if (d.status === "already") return "This entry is already in the Google Doc, so nothing new was added.";
+  return d.status === "failed" ? `${d.message} Nothing was added.` : "Saved.";
 }
 
 function StatusChip({

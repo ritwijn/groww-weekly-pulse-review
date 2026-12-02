@@ -16,7 +16,11 @@ export const APPROVAL_REJECT_EVENT = "pulse:approval-reject";
  * had got to, and a finished run stays finished, instead of starting over.
  */
 const memoryKey = (key: string, field: string) => `pulse:play:${key}:${field}`;
-export function rememberPlay(key: string | undefined, field: "pos" | "approved" | "rejected", value: string) {
+export function rememberPlay(
+  key: string | undefined,
+  field: "pos" | "approved" | "rejected" | "doc",
+  value: string,
+) {
   if (!key) return;
   try {
     sessionStorage.setItem(memoryKey(key, field), value);
@@ -24,7 +28,10 @@ export function rememberPlay(key: string | undefined, field: "pos" | "approved" 
     /* storage unavailable: a refresh simply starts over */
   }
 }
-export function recallPlay(key: string | undefined, field: "pos" | "approved" | "rejected"): string | null {
+export function recallPlay(
+  key: string | undefined,
+  field: "pos" | "approved" | "rejected" | "doc",
+): string | null {
   if (!key) return null;
   try {
     return sessionStorage.getItem(memoryKey(key, field));
