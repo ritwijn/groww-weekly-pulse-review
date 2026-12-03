@@ -5,9 +5,13 @@
  */
 import { serverEnv } from "@/lib/env-core";
 
-export const GOOGLE_SCOPES = ["https://www.googleapis.com/auth/documents", "https://www.googleapis.com/auth/gmail.compose"];
+export const GOOGLE_SCOPES = [
+  "https://www.googleapis.com/auth/documents",
+  "https://www.googleapis.com/auth/gmail.compose",
+];
 
-export type GoogleResult = { ok: true; url: string } | { ok: false; error: string } | { ok: false; skipped: true };
+export type GoogleResult =
+  { ok: true; url: string } | { ok: false; error: string } | { ok: false; skipped: true };
 
 export function googleConfig() {
   const env = serverEnv();
@@ -37,8 +41,13 @@ async function accessToken(cfg: NonNullable<ReturnType<typeof googleConfig>>): P
     }),
     signal: AbortSignal.timeout(10_000),
   });
-  const data = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string; error_description?: string };
-  if (!res.ok || !data.access_token) throw new Error(`Google sign-in failed: ${data.error_description ?? data.error ?? res.status}`);
+  const data = (await res.json().catch(() => ({}))) as {
+    access_token?: string;
+    error?: string;
+    error_description?: string;
+  };
+  if (!res.ok || !data.access_token)
+    throw new Error(`Google sign-in failed: ${data.error_description ?? data.error ?? res.status}`);
   return data.access_token;
 }
 
@@ -47,7 +56,37 @@ async function googleError(res: Response): Promise<string> {
   return data.error?.message ?? `HTTP ${res.status}`;
 }
 
-const failure = (e: unknown): GoogleResult => ({ ok: false, error: e instanceof Error ? e.message : String(e) });
+const failure = (e: unknown): GoogleResult => ({
+  ok: false,
+  error: e instanceof Error ? e.message : String(e),
+});
+
+export type GoogleReadResult =
+  { ok: true; text: string } | { ok: false; error: string } | { ok: false; skipped: true };
+
+/** Reads the configured Google Doc as plain text (documents.get; read-only). */
+export async function readGoogleDocText(): Promise<GoogleReadResult> {
+  const cfg = googleConfig();
+  if (!cfg?.docId) return { ok: false, skipped: true };
+  try {
+    const token = await accessToken(cfg);
+    const res = await fetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(cfg.docId)}`, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) return { ok: false, error: `Google Docs: ${await googleError(res)}` };
+    const doc = (await res.json()) as {
+      body?: { content?: { paragraph?: { elements?: { textRun?: { content?: string } }[] } }[] };
+    };
+    const text = (doc.body?.content ?? [])
+      .flatMap((block) => block.paragraph?.elements ?? [])
+      .map((el) => el.textRun?.content ?? "")
+      .join("");
+    return { ok: true, text };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
 
 /** Appends text to the end of the configured Google Doc. */
 export async function appendToGoogleDoc(text: string): Promise<GoogleResult> {
@@ -55,12 +94,15 @@ export async function appendToGoogleDoc(text: string): Promise<GoogleResult> {
   if (!cfg?.docId) return { ok: false, skipped: true };
   try {
     const token = await accessToken(cfg);
-    const res = await fetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(cfg.docId)}:batchUpdate`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ requests: [{ insertText: { endOfSegmentLocation: {}, text } }] }),
-      signal: AbortSignal.timeout(15_000),
-    });
+    const res = await fetch(
+      `https://docs.googleapis.com/v1/documents/${encodeURIComponent(cfg.docId)}:batchUpdate`,
+      {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ requests: [{ insertText: { endOfSegmentLocation: {}, text } }] }),
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
     if (!res.ok) return { ok: false, error: `Google Docs: ${await googleError(res)}` };
     return { ok: true, url: `https://docs.google.com/document/d/${cfg.docId}/edit` };
   } catch (e) {
@@ -71,7 +113,15 @@ export async function appendToGoogleDoc(text: string): Promise<GoogleResult> {
 /** Builds an RFC 2822 message (plain text, UTF-8) for a Gmail draft. */
 export function rfc2822(to: string[], subject: string, body: string): string {
   const encodedSubject = `=?UTF-8?B?${Buffer.from(subject, "utf8").toString("base64")}?=`;
-  return [`To: ${to.join(", ")}`, `Subject: ${encodedSubject}`, "MIME-Version: 1.0", 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: 8bit", "", body].join("\r\n");
+  return [
+    `To: ${to.join(", ")}`,
+    `Subject: ${encodedSubject}`,
+    "MIME-Version: 1.0",
+    'Content-Type: text/plain; charset="UTF-8"',
+    "Content-Transfer-Encoding: 8bit",
+    "",
+    body,
+  ].join("\r\n");
 }
 
 /** Saves a draft in the connected Gmail account. Drafts stay drafts; this never sends. */

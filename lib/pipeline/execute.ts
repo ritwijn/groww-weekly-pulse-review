@@ -102,8 +102,9 @@ export async function appendVisitorPulse(opts: {
   const parsed = AppendToDocArgs.safeParse(proposal?.payload);
   if (!proposal || !parsed.success) return { status: "unavailable" };
 
+  // If this run's entry exists, the doc tool checks the Google Doc and re-adds it only if it's missing.
   const forRun = await docEntryForRun(opts.db, opts.runId);
-  if (forRun) return { status: "already", url: forRun.externalUrl };
+  if (forRun) return callDocTool(opts, proposal.id, { ...parsed.data, run_id: opts.runId });
   const [latest] = await opts.db
     .select({ entry: docEntries.entry, externalUrl: docEntries.externalUrl })
     .from(docEntries)
@@ -119,16 +120,33 @@ export async function appendVisitorPulse(opts: {
     .from(docEntries)
     .where(and(eq(docEntries.weekOf, parsed.data.date), eq(docEntries.allowDuplicate, false)))
     .limit(1);
+  return callDocTool(opts, proposal.id, {
+    ...parsed.data,
+    run_id: opts.runId,
+    ...(sameWeek ? { allow_duplicate: true } : {}),
+  });
+}
+
+async function callDocTool(
+  opts: { db: Db; runId: string; baseUrl: string; token: string },
+  proposalId: string,
+  args: Record<string, unknown>,
+): Promise<VisitorAppendResult> {
   const result = await callMcpTool({
     db: opts.db,
     baseUrl: opts.baseUrl,
     token: opts.token,
     runId: opts.runId,
-    proposalId: proposal.id,
+    proposalId,
     tool: "append_to_doc",
-    args: { ...parsed.data, run_id: opts.runId, ...(sameWeek ? { allow_duplicate: true } : {}) },
+    args,
   });
   if (!result.ok) return { status: "failed", error: result.error ?? "The doc could not be updated" };
-  const r = (result.result ?? {}) as { google_doc_url?: string };
-  return { status: "added", url: r.google_doc_url ?? null };
+  const r = (result.result ?? {}) as {
+    google_doc_url?: string;
+    google_doc_error?: string;
+    already_in_doc?: boolean;
+  };
+  if (r.google_doc_error) return { status: "failed", error: r.google_doc_error };
+  return { status: r.already_in_doc ? "already" : "added", url: r.google_doc_url ?? null };
 }
